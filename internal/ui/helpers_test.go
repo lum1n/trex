@@ -1,0 +1,63 @@
+package ui
+
+import (
+	"os"
+	"testing"
+)
+
+func TestFuzzy(t *testing.T) {
+	m, _, ok := fuzzy([]rune("fr"), "frontend")
+	if !ok || len(m) != 2 || m[0] != 0 || m[1] != 1 {
+		t.Fatalf("fr in frontend: %v %v", m, ok)
+	}
+	if _, _, ok := fuzzy([]rune("xz"), "frontend"); ok {
+		t.Fatal("xz matched frontend")
+	}
+	_, word, _ := fuzzy([]rune("as"), "api-server")
+	_, mid, _ := fuzzy([]rune("as"), "pastes")
+	if word <= mid {
+		t.Fatalf("word-start match should score higher: %d vs %d", word, mid)
+	}
+}
+
+func TestParseColor(t *testing.T) {
+	for in, want := range map[string]string{
+		"rgb:1e1e/2020/3030":       "#1e2030",
+		"rgb:ff/00/80":             "#ff0080",
+		"rgb:f/0/8":                "#ff0088",
+		"rgba:ffff/ffff/ffff/ffff": "#ffffff",
+	} {
+		if got, ok := parseColor(in); !ok || got != want {
+			t.Errorf("parseColor(%q) = %q %v, want %q", in, got, ok, want)
+		}
+	}
+	if _, ok := parseColor("nonsense"); ok {
+		t.Error("parsed nonsense")
+	}
+}
+
+func TestShortPath(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	if got := shortPath(home+"/repos/trex", 40); got != "~/repos/trex" {
+		t.Fatalf("got %q", got)
+	}
+	if got := shortPath("/a/very/long/path/to/some/deep/directory", 20); len([]rune(got)) > 20 || got[:3] != "…" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestProcLabel(t *testing.T) {
+	for _, c := range []struct {
+		p    procInfo
+		want string
+	}{
+		{procInfo{Argv0: "-zsh", Name: "zsh"}, "zsh"},
+		{procInfo{Script: "/usr/bin/http-server.js", Argv0: "node"}, "http-server.js"},
+		{procInfo{Argv0: "/usr/bin/sleep"}, "sleep"},
+		{procInfo{Name: "python3"}, "python3"},
+	} {
+		if got := c.p.label(); got != c.want {
+			t.Errorf("%+v: got %q want %q", c.p, got, c.want)
+		}
+	}
+}
