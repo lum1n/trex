@@ -177,7 +177,7 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		case "down":
 			d = "vertical"
 		}
-		p := a.sess("direction", d, "side", side, "layout", rexapi.ShellLayout(), "focus", true)
+		p := a.sess("direction", d, "side", side, "layout", rexapi.ShellLayoutAt(a.newShellCwd(args.str("cwd"))), "focus", true)
 		if focused != "" {
 			p["anchor_id"] = focused
 		}
@@ -214,7 +214,7 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 	case "client.layout":
 		a.setLayout(args.str("name"))
 	case "pane.break":
-		a.breakPane()
+		a.breakPane(a.newShellCwd(args.str("cwd")))
 	case "pane.join":
 		a.joinPane(args.num("index", -1), args.str("direction"))
 	case "pane.float":
@@ -236,7 +236,7 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 	case "pane.send_prefix":
 		a.sendKey(input.CtrlKey('b', 0), nil)
 	case "window.new":
-		a.call("session.new_window", a.sess("layout", rexapi.ShellLayout()), nil)
+		a.call("session.new_window", a.sess("layout", rexapi.ShellLayoutAt(a.newShellCwd(args.str("cwd")))), nil)
 	case "window.next":
 		a.call("session.focus_next_window", a.sess("wrap", true), nil)
 	case "window.previous":
@@ -501,9 +501,9 @@ func (a *App) newSession(name string) {
 
 // breakPane moves the focused pane into a new window, as tmux's
 // break-pane. Rex can't make a window from a running block, so TRex makes
-// a window with a placeholder shell, moves the pane beside it and closes
-// the placeholder.
-func (a *App) breakPane() {
+// a window with a placeholder shell, started in cwd, moves the pane beside
+// it and closes the placeholder.
+func (a *App) breakPane(cwd string) {
 	win := a.activeWindow()
 	focused := a.focusedBlock()
 	if win == nil || focused == "" {
@@ -517,7 +517,7 @@ func (a *App) breakPane() {
 		a.showErrorText("can't break with only one pane")
 		return
 	}
-	a.call("session.new_window", a.sess("layout", rexapi.ShellLayout(), "focus", false), func(raw json.RawMessage, err error) {
+	a.call("session.new_window", a.sess("layout", rexapi.ShellLayoutAt(cwd), "focus", false), func(raw json.RawMessage, err error) {
 		if err != nil {
 			a.showError("break-pane", err)
 			return
@@ -537,6 +537,27 @@ func (a *App) breakPane() {
 			a.call("block.close", a.sess("block_id", placeholder), nil)
 		})
 	})
+}
+
+// newShellCwd is the directory a new shell starts in, for an action's cwd
+// arg: the focused pane's directory for "pane" or no arg, or "" (the home
+// directory) for "home". It is "" too when the pane's directory is
+// unknown, or the pane runs on another host than the server, where its
+// directory means nothing.
+func (a *App) newShellCwd(mode string) string {
+	if mode == "home" {
+		return ""
+	}
+	win := a.activeWindow()
+	if win == nil || a.hostID == "" {
+		return ""
+	}
+	b := win.Block(win.FocusedBlockID)
+	bi := a.blocks[win.FocusedBlockID]
+	if b == nil || b.HostID != a.hostID || bi == nil {
+		return ""
+	}
+	return bi.cwd
 }
 
 // joinPane moves the focused pane beside the focused pane of window index.

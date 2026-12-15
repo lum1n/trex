@@ -35,13 +35,17 @@ func obj(props map[string]any, required ...string) map[string]any {
 	return o
 }
 
+// cwdArg picks where a new shell starts: the focused pane's directory
+// (the default) or the home directory.
+var cwdArg = enum("pane", "home")
+
 var dirArg = obj(map[string]any{"direction": enum("left", "right", "up", "down")}, "direction")
 
 // All lists TRex's client actions.
 var All = []Action{
 	{Name: "pane.split", Title: "Split Pane", Category: "Pane", Command: "split-window",
-		Description: "Split the focused pane, putting a new shell on the given side.",
-		Args:        obj(map[string]any{"direction": enum("left", "right", "up", "down")})},
+		Description: "Split the focused pane, putting a new shell on the given side. It starts in the focused pane's directory, or the home directory with cwd=home.",
+		Args:        obj(map[string]any{"direction": enum("left", "right", "up", "down"), "cwd": cwdArg})},
 	{Name: "pane.close", Title: "Close Pane", Category: "Pane", Command: "kill-pane",
 		Description: "Close the focused pane after asking.",
 		Args:        obj(map[string]any{"confirm": map[string]any{"type": "boolean"}})},
@@ -55,7 +59,8 @@ var All = []Action{
 	{Name: "pane.swap", Title: "Swap Pane", Category: "Pane", Command: "swap-pane",
 		Args: obj(map[string]any{"direction": enum("next", "previous")})},
 	{Name: "pane.break", Title: "Break Pane", Category: "Pane", Command: "break-pane",
-		Description: "Move the focused pane into a new window of its own."},
+		Description: "Move the focused pane into a new window of its own.",
+		Args:        obj(map[string]any{"cwd": cwdArg})},
 	{Name: "pane.float", Title: "Float Pane", Category: "Pane", Command: "float-pane",
 		Description: "Move the focused pane into a floating layer."},
 	{Name: "pane.join", Title: "Join Pane", Category: "Pane", Command: "join-pane",
@@ -71,7 +76,9 @@ var All = []Action{
 	{Name: "client.layout", Title: "Switch Layout", Category: "Client", Command: "layout",
 		Description: "Switch to another layout of TRex's chrome, or the next one.",
 		Args:        obj(map[string]any{"name": enum("classic", "focus", "tabs", "rail", "island")})},
-	{Name: "window.new", Title: "New Window", Category: "Window", Command: "new-window"},
+	{Name: "window.new", Title: "New Window", Category: "Window", Command: "new-window",
+		Description: "Open a new window with a shell in the focused pane's directory, or the home directory with cwd=home.",
+		Args:        obj(map[string]any{"cwd": cwdArg})},
 	{Name: "window.next", Title: "Next Window", Category: "Window", Command: "next-window"},
 	{Name: "window.previous", Title: "Previous Window", Category: "Window", Command: "previous-window"},
 	{Name: "window.last", Title: "Last Window", Category: "Window", Command: "last-window"},
