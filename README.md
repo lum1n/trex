@@ -88,6 +88,15 @@ window if it was in another one. Hiding only minimizes its layer, so the
 shell keeps running and comes back with its screen and scrollback as you
 left them. After a restart TRex finds the popup again by its label, `popup`.
 
+When a pane's program exits and the pane stays open, it shows `exited N ·
+r rerun · x close`: in its top border in the `focus` layout, over its bottom
+line otherwise. With the pane focused, `r` (action `pane.respawn`,
+`:respawn-pane`) starts the program again in the same place: the command
+Rex's Program Resume chose for the terminal, such as `claude --resume ID`,
+or else a new shell, in the same directory. TRex asks first if Rex doesn't
+trust the command. `x` closes the pane. `:respawn-pane -k` also replaces a
+pane whose program still runs.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.

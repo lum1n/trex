@@ -178,6 +178,14 @@ func (a *App) paneLabel(win *rexapi.Window, idx int, block string, focused bool)
 		ns = stAccent
 	}
 	parts = append(parts, labelPart{text: name, style: ns})
+	if code, ok := a.exitedCode(block); ok {
+		// Its program is gone, so only the way on is worth the room.
+		st := stGrey
+		if code != 0 {
+			st = stRed
+		}
+		return append(parts, labelPart{text: exitHint(code), style: st})
+	}
 	if bi := a.blocks[block]; bi != nil && bi.cwd != "" {
 		parts = append(parts, labelPart{text: shortPath(bi.cwd, 28), style: stGrey})
 		if a.isLocal(win, block) {

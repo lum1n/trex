@@ -106,6 +106,9 @@ func (a *App) handleKey(k input.Key) {
 	if a.overlay != nil || a.copy != nil {
 		return
 	}
+	if a.exitKey(k) {
+		return
+	}
 	a.sendKey(k, nil)
 }
 
@@ -223,6 +226,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		}
 	case "pane.popup":
 		a.togglePopup()
+	case "pane.respawn":
+		a.respawnPane(focused, args.boolean("kill", false))
 	case "pane.rename":
 		cur := ""
 		if win != nil {
@@ -550,16 +555,7 @@ func (a *App) newShellCwd(mode string) string {
 	if mode == "home" {
 		return ""
 	}
-	win := a.activeWindow()
-	if win == nil || a.hostID == "" {
-		return ""
-	}
-	b := win.Block(win.FocusedBlockID)
-	bi := a.blocks[win.FocusedBlockID]
-	if b == nil || b.HostID != a.hostID || bi == nil {
-		return ""
-	}
-	return bi.cwd
+	return a.paneCwd(a.focusedBlock())
 }
 
 // joinPane moves the focused pane beside the focused pane of window index.
