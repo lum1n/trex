@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strconv"
-
 	"trex/internal/layout"
 	"trex/internal/rexapi"
 	"trex/internal/screen"
@@ -77,8 +75,10 @@ func (a *App) drawPane(g *screen.Grid, lp *layout.Pane) screen.Cursor {
 		return screen.Cursor{}
 	}
 	c := p.Draw(g, r.X, r.Y, r.W, r.H)
-	if exited != nil {
-		msg := " Pane is dead (status " + strconv.Itoa(*exited) + ") "
+	// The focus layout says it in the pane's top border; elsewhere, and
+	// for floating panes, it goes over the pane's bottom line.
+	if exited != nil && (a.lay != "focus" || lp.Floating) {
+		msg := " " + exitHint(*exited) + " "
 		g.Text(r.X, r.Y+r.H-1, r.X+r.W, screen.Truncate(msg, r.W), styleMessage)
 	}
 	return c

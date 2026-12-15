@@ -544,6 +544,7 @@ func (a *App) blockEvent(be rexapi.BlockEvent) {
 		}
 		a.showMessage(msg)
 	case "child_exited":
+		a.snapshotResume(be.BlockID)
 		a.needDraw = true
 	}
 }
