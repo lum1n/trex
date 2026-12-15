@@ -221,6 +221,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		if focused != "" {
 			a.call("session.float_block", a.sess("block_id", focused, "bounds", []float64{0.1, 0.1, 0.8, 0.8}), nil)
 		}
+	case "pane.popup":
+		a.togglePopup()
 	case "pane.rename":
 		cur := ""
 		if win != nil {

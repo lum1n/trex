@@ -80,6 +80,14 @@ palette number, or `#rrggbb`.
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
 
+``C-b ` `` (action `pane.popup`, `:display-popup`) toggles a scratch shell
+that floats over the window. Each session has one, and it opens in the
+focused pane's directory. When the popup has focus, ``C-b ` `` hides it;
+otherwise it shows the popup and focuses it, bringing it to the current
+window if it was in another one. Hiding only minimizes its layer, so the
+shell keeps running and comes back with its screen and scrollback as you
+left them. After a restart TRex finds the popup again by its label, `popup`.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.
