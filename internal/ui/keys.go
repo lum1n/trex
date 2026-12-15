@@ -308,6 +308,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		if k.Name == "pageup" && a.copy != nil {
 			a.copy.page(a, -1)
 		}
+	case "client.hints":
+		a.enterHints()
 	case "client.paste":
 		a.pasteText(a.paste)
 	case "client.list_keys":

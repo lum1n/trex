@@ -54,6 +54,9 @@ func (a *App) render() {
 		if dp, ok := a.overlay.(*displayPanes); ok {
 			dp.drawOver(a, g, lw)
 		}
+		if hm, ok := a.overlay.(*hintMode); ok {
+			hm.drawOver(a, g, lw)
+		}
 		if sw, ok := a.overlay.(*switcher); ok {
 			sw.draw(a, g, area)
 			cur = screen.Cursor{Visible: true, X: sw.cursorX, Y: sw.cursorY, Shape: 6}

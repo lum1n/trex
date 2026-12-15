@@ -316,7 +316,7 @@ func commandNames() []string {
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
 		"rename-window", "resize-pane", "select-layout", "select-pane", "select-window",
 		"send-keys", "send-prefix", "set-buffer", "split-window", "swap-pane", "switch-client",
-		"undo-close", "zoom", "layout", "next-attention",
+		"undo-close", "zoom", "layout", "next-attention", "hints",
 	}
 }
 
@@ -521,6 +521,8 @@ func (a *App) runOne(line string) {
 		run("client.detach", nil)
 	case "copy-mode":
 		run("client.copy_mode", nil)
+	case "hints":
+		run("client.hints", nil)
 	case "paste-buffer":
 		run("client.paste", nil)
 	case "set-buffer":

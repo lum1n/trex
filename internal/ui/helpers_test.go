@@ -61,3 +61,20 @@ func TestProcLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestRowLine(t *testing.T) {
+	// "日" is two columns wide: RowText gives its tail as a 0 rune.
+	line, cols := rowLine([]rune{'日', 0, ' ', 'a', '.', 'g', 'o'})
+	if line != "日 a.go" {
+		t.Fatalf("line %q", line)
+	}
+	want := []int{0, 2, 3, 4, 5, 6, 7}
+	if len(cols) != len(want) {
+		t.Fatalf("cols %v", cols)
+	}
+	for i := range want {
+		if cols[i] != want[i] {
+			t.Fatalf("cols %v, want %v", cols, want)
+		}
+	}
+}

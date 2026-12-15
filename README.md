@@ -67,6 +67,13 @@ NAME` picks one, and `--layout NAME` or `TREX_LAYOUT` sets the first:
 
 The hint panel, toasts and `C-b a` work in every layout but `classic`.
 
+`C-b u` (`client.hints`, or `:hints`) labels the URLs, paths (with
+`:line`), git hashes, IP addresses and `localhost:PORT`s on the focused
+pane's screen with one or two letters, nearest the cursor first. Type a label
+to copy the match (OSC 52, as copy mode does); type it in capitals to open
+it: URLs and ports with `xdg-open` (`open` on macOS), paths in `$EDITOR
++line` in a new split, in the pane's directory. Esc cancels.
+
 `rex actions -C <trex client>` lists TRex's actions, and
 `rex do -C <trex client> pane.split direction=down` runs one. `C-b R` enters
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane

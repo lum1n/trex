@@ -119,7 +119,10 @@ func (n *Node) Leaves(fn func(*Node)) {
 	}
 }
 
+// ShellFlavor is the flavor of a terminal block running a shell or a command.
+const ShellFlavor = "com.superlogical.terminal.shell"
+
 // ShellLayout is the layout for one new shell block.
 func ShellLayout() map[string]any {
-	return map[string]any{"block": map[string]any{"flavor": "com.superlogical.terminal.shell"}}
+	return map[string]any{"block": map[string]any{"flavor": ShellFlavor}}
 }

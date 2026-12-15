@@ -54,3 +54,11 @@ func TestMode(t *testing.T) {
 		t.Fatalf("ctrl+b in resize: %v", res)
 	}
 }
+
+func TestHintsBinding(t *testing.T) {
+	km := Fallback()
+	res, bd, _, _ := km.Lookup("", []string{Prefix}, key(t, "u"))
+	if res != Run || bd.Action != "client.hints" {
+		t.Fatalf("ctrl+b u: %v %+v", res, bd)
+	}
+}
