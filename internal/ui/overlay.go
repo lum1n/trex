@@ -33,6 +33,7 @@ type prompt struct {
 	single bool   // a y/n question: any key answers
 	hist   *[]string
 	hi     int
+	onTab  func() // what tab does, if not completing a command
 }
 
 var commandHistory []string
@@ -141,7 +142,9 @@ func (p *prompt) key(a *App, k input.Key) bool {
 		}
 		p.pos = len(p.text)
 	case k.Name == "tab":
-		if p.label == ":" {
+		if p.onTab != nil {
+			p.onTab()
+		} else if p.label == ":" {
 			p.complete()
 		}
 	case k.Text != "" && k.Mods&(input.Ctrl|input.Alt|input.Super) == 0:
@@ -316,7 +319,7 @@ func commandNames() []string {
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
 		"rename-window", "resize-pane", "select-layout", "select-pane", "select-window",
 		"send-keys", "send-prefix", "set-buffer", "split-window", "swap-pane", "switch-client",
-		"undo-close", "zoom", "layout", "next-attention",
+		"undo-close", "zoom", "layout", "next-attention", "search-all",
 	}
 }
 
@@ -551,6 +554,15 @@ func (a *App) runOne(line string) {
 		run("client.layout", args)
 	case "undo-close":
 		run("client.undo_close", nil)
+	case "search-all":
+		args := map[string]any{"scope": "session"}
+		if has("a") {
+			args["scope"] = "all"
+		}
+		if arg != "" {
+			args["query"] = arg
+		}
+		run("client.search_all", args)
 	case "command-prompt":
 		run("client.command_prompt", nil)
 	case "kill-server":

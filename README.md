@@ -88,6 +88,15 @@ window if it was in another one. Hiding only minimizes its layer, so the
 shell keeps running and comes back with its screen and scrollback as you
 left them. After a restart TRex finds the popup again by its label, `popup`.
 
+`C-b /` (action `client.search_all`, `:search-all [-a] [QUERY]`) searches
+the screen and scrollback of every pane in the session. Type a query; Tab
+switches between this session and all sessions (`scope=all`, or `-a`), and
+TRex remembers which you used last. The query ignores case unless it has a
+capital letter. Hits are listed as `session › window › pane: line`. Enter
+goes to that pane and opens copy mode at the line with the match selected,
+so `y` copies it and `n`/`N` find the next match. In the list, Tab searches
+again in the other scope and `/` starts a new search.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.
