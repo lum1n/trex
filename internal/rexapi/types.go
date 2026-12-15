@@ -121,5 +121,15 @@ func (n *Node) Leaves(fn func(*Node)) {
 
 // ShellLayout is the layout for one new shell block.
 func ShellLayout() map[string]any {
-	return map[string]any{"block": map[string]any{"flavor": "com.superlogical.terminal.shell"}}
+	return ShellLayoutIn("")
+}
+
+// ShellLayoutIn is the layout for one new shell block that starts in dir,
+// or in the home directory when dir is empty.
+func ShellLayoutIn(dir string) map[string]any {
+	b := map[string]any{"flavor": "com.superlogical.terminal.shell"}
+	if dir != "" {
+		b["options"] = map[string]any{"cwd": dir}
+	}
+	return map[string]any{"block": b}
 }

@@ -30,6 +30,7 @@ type switcher struct {
 	loaded   bool
 	previews map[string]*pane.Pane // block -> mirror, for other sessions
 	attached map[string]bool       // sessions attached for previews
+	dirs     []swDir               // the sessionizer's directories
 
 	cursorX, cursorY int // the query's text cursor, after a draw
 }
@@ -50,7 +51,8 @@ func (s *swSession) viewOf(a *App) *rexapi.View {
 }
 
 type swRow struct {
-	s       *swSession // nil for the "new session" row
+	s       *swSession // nil for a directory or the "new session" row
+	dir     *swDir     // set for a directory
 	matches []int      // rune indexes of the label that matched
 	score   int
 }
@@ -72,6 +74,7 @@ func (a *App) openSwitcher(windows bool) {
 	cur := &swSession{info: rexapi.SessionInfo{SessionID: a.sessionID, Label: a.view.Label}, view: a.view, current: true}
 	cur.win = max(0, a.windowIndex(a.view.ActiveWindowID))
 	sw.sessions = []*swSession{cur}
+	a.loadDirs(sw)
 	sw.filter()
 	if windows {
 		// Start on the window after the current one, as a quick toggle.
@@ -122,6 +125,7 @@ func (a *App) openSwitcher(windows bool) {
 					continue
 				}
 				e := &swSession{info: s, view: got[s.SessionID]}
+				a.readCwds(sw, s.SessionID, e.view)
 				if e.view != nil {
 					e.win = max(0, indexOfWindow(e.view, e.view.ActiveWindowID))
 				}
@@ -129,12 +133,12 @@ func (a *App) openSwitcher(windows bool) {
 			}
 			sw.sessions = list
 			sw.loaded = true
-			selID := a.sessionID
-			if len(sw.rows) > 0 && sw.sel < len(sw.rows) && sw.rows[sw.sel].s != nil {
-				selID = sw.rows[sw.sel].s.info.SessionID
+			key := "s:" + a.sessionID
+			if len(sw.rows) > 0 {
+				key = sw.rowKey()
 			}
 			sw.filter()
-			sw.selectSession(selID)
+			sw.selectKey(key)
 			sw.preview(a)
 			a.needDraw = true
 		})
@@ -216,6 +220,9 @@ func (sw *switcher) filter() {
 			for j := i; j > 0 && sw.rows[j].score > sw.rows[j-1].score; j-- {
 				sw.rows[j], sw.rows[j-1] = sw.rows[j-1], sw.rows[j]
 			}
+		}
+		if len(sw.rows) < fewSessions {
+			sw.rows = append(sw.rows, sw.filterDirs()...)
 		}
 		if !exact && strings.TrimSpace(string(sw.query)) != "" {
 			sw.rows = append(sw.rows, swRow{})
@@ -381,6 +388,10 @@ func (sw *switcher) choose(a *App) {
 		return
 	}
 	r := sw.rows[sw.sel]
+	if r.dir != nil {
+		sw.openDir(a, *r.dir)
+		return
+	}
 	if r.s == nil {
 		name := strings.TrimSpace(string(sw.query))
 		sw.close(a)
@@ -478,6 +489,10 @@ func (sw *switcher) drawList(a *App, g *screen.Grid, r layout.Rect) {
 		if selected {
 			base = styleRowSel
 		}
+		if row.dir != nil {
+			sw.drawDir(g, layout.Rect{X: r.X, Y: y, W: r.W, H: 1}, row, base)
+			continue
+		}
 		if row.s == nil {
 			g.Text(r.X+2, y, r.X+r.W, "+ new session “"+strings.TrimSpace(string(sw.query))+"”", styleAccent)
 			continue
@@ -524,6 +539,9 @@ func (sw *switcher) drawPreview(a *App, g *screen.Grid, r layout.Rect) {
 	if s == nil {
 		if sw.sel < len(sw.rows) {
 			msg := "↵ creates a session with one shell"
+			if d := sw.rows[sw.sel].dir; d != nil {
+				msg = "↵ opens a session in " + shortPath(d.path, max(10, r.W-24))
+			}
 			g.Text(r.X+(r.W-screen.StringWidth(msg))/2, r.Y+r.H/2, r.X+r.W, msg, styleHint)
 		}
 		return
