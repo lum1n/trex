@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"trex/internal/actions"
 	"trex/internal/input"
 	"trex/internal/layout"
 	"trex/internal/screen"
@@ -310,7 +311,7 @@ func (d *displayPanes) drawOver(a *App, g *screen.Grid, lw *layout.Window) {
 // commandNames lists the names the command prompt accepts.
 func commandNames() []string {
 	return []string{
-		"break-pane", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-prompt", "copy-mode",
+		"break-pane", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-palette", "command-prompt", "copy-mode",
 		"detach-client", "display-message", "display-panes", "kill-pane", "kill-server", "kill-session",
 		"kill-window", "last-pane", "last-window", "list-keys", "new-session", "new-window",
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
@@ -551,17 +552,24 @@ func (a *App) runOne(line string) {
 		run("client.undo_close", nil)
 	case "command-prompt":
 		run("client.command_prompt", nil)
+	case "command-palette":
+		run("client.palette", nil)
 	case "kill-server":
 		a.showMessage("kill-server: stop the Rex server with `rex server stop`")
 	case "select-layout":
 		a.showMessage("select-layout: Rex keeps the layout; resize or swap panes instead")
 	default:
-		// A Rex action: from the config file or a block, such as
-		// com.superlogical.terminal.clear.
+		// An action by name with JSON args: one of TRex's own, such as
+		// client.mode.enter {"name":"resize"}, or a Rex action from the
+		// config file or a block, such as com.superlogical.terminal.clear.
 		if a.km.Available(cmd) {
 			var raw json.RawMessage
 			if arg != "" && json.Valid([]byte(arg)) {
 				raw = json.RawMessage(arg)
+			}
+			if actions.Find(cmd) != nil {
+				a.run(cmd, raw, input.Key{})
+				return
 			}
 			a.serverAction(cmd, raw)
 			return

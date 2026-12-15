@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"testing"
+	"trex/internal/actions"
 	"trex/internal/rexapi"
 )
 
@@ -83,5 +84,39 @@ func TestWindowName(t *testing.T) {
 	w.Label = "editor" // a label someone chose wins
 	if got := a.windowName(w); got != "editor" {
 		t.Fatalf("label: got %q", got)
+	}
+}
+
+func TestPalette(t *testing.T) {
+	r := &actions.KeymapResult{Bindings: actions.Defaults(),
+		Actions: []actions.ServerAction{{Name: "com.example.clear", Kind: "lua", Title: "Clear Screen"}}}
+	p := &palette{items: paletteItems(actions.NewKeymap(r))}
+	var split, clear *palItem
+	for i := range p.items {
+		switch p.items[i].name {
+		case "pane.split":
+			split = &p.items[i]
+		case "com.example.clear":
+			clear = &p.items[i]
+		case "client.palette":
+			t.Fatal("the palette lists itself")
+		}
+	}
+	if split == nil || split.key != "^b %" || split.category != "Pane" {
+		t.Fatalf("split: %+v", split)
+	}
+	if clear == nil || clear.category != "Lua" || clear.title != "Clear Screen" {
+		t.Fatalf("server action: %+v", clear)
+	}
+	p.query = []rune("clrscr")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != clear {
+		t.Fatalf("clrscr: %+v", p.rows)
+	}
+	// The command name finds an action too.
+	p.query = []rune("split-window")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != split {
+		t.Fatalf("split-window: %+v", p.rows)
 	}
 }
