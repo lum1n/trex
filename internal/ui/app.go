@@ -99,6 +99,7 @@ type App struct {
 	procAsked   map[string]time.Time // block -> when we last asked
 	themeSent   map[string]bool
 	themeTimer  *time.Timer
+	popups      map[string]string // session -> its popup shell's block
 }
 
 // New makes an app on a connected client.
