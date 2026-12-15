@@ -237,6 +237,9 @@ func (a *App) drawPaneTitles(g *screen.Grid, lw *layout.Window, win *rexapi.Wind
 	if a.copy != nil {
 		pills = append(pills, segment{text: "COPY", pill: pillCyan, isPill: true})
 	}
+	if a.syncOn() {
+		pills = append(pills, segment{text: syncText, pill: pillBlue, isPill: true})
+	}
 	for _, p := range pills {
 		infoX -= p.width() + 1
 	}
@@ -462,6 +465,9 @@ func (a *App) drawRail(g *screen.Grid, win *rexapi.Window) {
 	if a.copy != nil {
 		modes = append(modes, segment{text: "COPY", pill: pillCyan, isPill: true})
 	}
+	if a.syncOn() {
+		modes = append(modes, segment{text: syncText, pill: pillBlue, isPill: true})
+	}
 	x := 0
 	for _, m := range modes {
 		x = m.draw(g, x, y, w-1) + 1
@@ -500,6 +506,9 @@ func (a *App) drawIsland(g *screen.Grid) {
 			m = "COPY"
 		}
 		parts = append(parts, labelPart{text: m, style: stBlue})
+	}
+	if a.syncOn() {
+		parts = append(parts, labelPart{text: syncText, style: stBlue})
 	}
 	var urgent badge
 	urgentWin := ""

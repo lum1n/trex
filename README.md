@@ -88,6 +88,13 @@ window if it was in another one. Hiding only minimizes its layer, so the
 shell keeps running and comes back with its screen and scrollback as you
 left them. After a restart TRex finds the popup again by its label, `popup`.
 
+`:sync` (action `window.sync`, or tmux's `:setw synchronize-panes [on|off]`)
+toggles synchronize-panes for the current window: what you type and paste
+goes to every tiled pane in it, and every layout shows a ⇉ SYNC badge while
+it is on. The focused pane gets input as usual; the others get it written to
+their terminal, encoded for each one's modes. Typing in a floating pane or
+the popup stays in that pane.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.

@@ -316,7 +316,7 @@ func commandNames() []string {
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
 		"rename-window", "resize-pane", "select-layout", "select-pane", "select-window",
 		"send-keys", "send-prefix", "set-buffer", "split-window", "swap-pane", "switch-client",
-		"undo-close", "zoom", "layout", "next-attention",
+		"undo-close", "zoom", "layout", "next-attention", "sync", "set-window-option",
 	}
 }
 
@@ -327,7 +327,7 @@ var commandAliases = map[string]string{
 	"next": "next-window", "prev": "previous-window", "last": "last-window", "lastp": "last-pane",
 	"swapp": "swap-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
-	"display": "display-message", "send": "send-keys", "setb": "set-buffer",
+	"display": "display-message", "send": "send-keys", "setb": "set-buffer", "setw": "set-window-option",
 }
 
 // runCommand runs a tmux-style command line.
@@ -543,6 +543,14 @@ func (a *App) runOne(line string) {
 		run("client.refresh", nil)
 	case "next-attention":
 		run("pane.next_attention", nil)
+	case "sync", "synchronize-panes":
+		a.runSync(arg)
+	case "set-window-option":
+		if len(rest) == 0 || rest[0] != "synchronize-panes" {
+			a.showErrorText("set-window-option: only synchronize-panes is supported")
+			return
+		}
+		a.runSync(strings.Join(rest[1:], " "))
 	case "layout":
 		var args map[string]any
 		if arg != "" {
