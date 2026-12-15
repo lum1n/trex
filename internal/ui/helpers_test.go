@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"testing"
+	"trex/internal/rexapi"
 )
 
 func TestFuzzy(t *testing.T) {
@@ -59,5 +60,28 @@ func TestProcLabel(t *testing.T) {
 		if got := c.p.label(); got != c.want {
 			t.Errorf("%+v: got %q want %q", c.p, got, c.want)
 		}
+	}
+}
+
+func TestWindowName(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	a := &App{blocks: map[string]*blockInfo{}, procNames: map[string]string{}}
+	w := rexapi.Window{Label: "Window 89abcdef", FocusedBlockID: "b"}
+	a.procNames["b"] = "nvim"
+	a.blocks["b"] = &blockInfo{cwd: home + "/repos/trex"}
+	if got := a.windowName(w); got != "trex - nvim" {
+		t.Fatalf("got %q", got)
+	}
+	a.blocks["b"].cwd = home
+	if got := a.windowName(w); got != "~ - nvim" {
+		t.Fatalf("home: got %q", got)
+	}
+	a.blocks["b"].cwd = "/srv/a-really-long-project-directory-name"
+	if got := a.windowName(w); got != "a-really-long-p… - nvim" {
+		t.Fatalf("long: got %q", got)
+	}
+	w.Label = "editor" // a label someone chose wins
+	if got := a.windowName(w); got != "editor" {
+		t.Fatalf("label: got %q", got)
 	}
 }

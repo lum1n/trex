@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -539,7 +541,7 @@ func (sw *switcher) drawPreview(a *App, g *screen.Grid, r layout.Rect) {
 	// Window tabs.
 	x := r.X
 	for i, w := range view.Windows {
-		label := fmt.Sprintf(" %d %s ", i, screen.Truncate(a.windowName(w), 18))
+		label := fmt.Sprintf(" %d %s ", i, screen.Truncate(a.windowName(w), 30))
 		st := styleTab
 		if i == s.win {
 			st = styleTabActive
@@ -606,13 +608,42 @@ func (a *App) windowName(w rexapi.Window) string {
 	if w.Label != "" && !defaultLabel.MatchString(w.Label) {
 		return w.Label
 	}
-	if n := a.procNames[w.FocusedBlockID]; n != "" {
-		return n
+	dir := ""
+	if bi := a.blocks[w.FocusedBlockID]; bi != nil {
+		dir = dirName(bi.cwd)
+	}
+	proc := a.procNames[w.FocusedBlockID]
+	switch {
+	case dir != "" && proc != "":
+		return dir + " - " + proc
+	case proc != "":
+		return proc
+	case dir != "":
+		return dir
 	}
 	if w.Label != "" {
 		return w.Label
 	}
 	return "window"
+}
+
+// dirName is the last part of a directory, ~ for home, cut so the program
+// after it in a window name still shows.
+func dirName(cwd string) string {
+	if cwd == "" {
+		return ""
+	}
+	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(cwd) == filepath.Clean(home) {
+		return "~"
+	}
+	base := filepath.Base(cwd)
+	if base == "." {
+		return ""
+	}
+	if r := []rune(base); len(r) > 16 {
+		base = string(r[:15]) + "…"
+	}
+	return base
 }
 
 var defaultLabel = regexp.MustCompile(`^Window [0-9a-f]{8}$`)

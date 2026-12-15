@@ -64,10 +64,7 @@ func (a *App) statusEvent(be rexapi.BlockEvent) bool {
 	switch be.Name {
 	case "process_changed":
 		var p struct {
-			Foreground *struct {
-				procInfo
-				Cwd string `json:"cwd"`
-			} `json:"foreground"`
+			Foreground *procInfo `json:"foreground"`
 		}
 		json.Unmarshal(be.Payload, &p)
 		bi := a.info(be.BlockID)
@@ -419,7 +416,7 @@ func (a *App) drawWindowList(g *screen.Grid, x, y, maxX int) {
 	activeIdx := 0
 	for i, w := range a.view.Windows {
 		active := w.WindowID == a.view.ActiveWindowID
-		t := tab{w: w, active: active, text: fmt.Sprintf("%d %s", i, screen.Truncate(a.windowName(w), 20))}
+		t := tab{w: w, active: active, text: fmt.Sprintf("%d %s", i, screen.Truncate(a.windowName(w), 30))}
 		t.badges = a.windowBadges(w, active)
 		t.width = screen.StringWidth(t.text) + 2
 		if active {

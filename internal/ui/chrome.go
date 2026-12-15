@@ -307,7 +307,7 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 	} else {
 		for i, w := range a.view.Windows {
 			active := w.WindowID == a.view.ActiveWindowID
-			text := fmt.Sprintf(" %d %s", i, screen.Truncate(a.windowName(w), 18))
+			text := fmt.Sprintf(" %d %s", i, screen.Truncate(a.windowName(w), 30))
 			badges := a.windowBadges(w, active)
 			width := screen.StringWidth(text) + 1
 			for _, b := range badges {

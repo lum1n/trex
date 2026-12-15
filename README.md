@@ -42,7 +42,7 @@ a fuzzy filter, and a live miniature of the selected session's window
 (←/→ picks among its windows, ↵ goes there, ^R renames, ^X kills; typing a
 name that matches nothing offers to create it). `C-b w` opens it on the
 current session's next window. Windows without a label of their own are
-named after the program running in them, as in tmux.
+named `DIR - PROGRAM` after their focused pane, such as `trex - nvim`.
 
 The status line shows the session and windows as pills, and badges from
 what Rex knows about each pane: a spinner (with a percentage) while a program
