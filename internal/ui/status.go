@@ -31,22 +31,6 @@ var glyphs = func() glyphSet {
 	return g
 }()
 
-var (
-	stGrey     = screen.Style{FG: screen.Palette(8)}
-	stText     = screen.Style{}
-	stAccent   = screen.Style{FG: screen.Palette(5), Attrs: screen.Bold}
-	pillAccent = screen.Palette(5)
-	pillGrey   = screen.Palette(8)
-	pillYellow = screen.Palette(3)
-	pillBlue   = screen.Palette(4)
-	pillCyan   = screen.Palette(6)
-	pillRed    = screen.Palette(1)
-	stYellow   = screen.Style{FG: screen.Palette(3), Attrs: screen.Bold}
-	stGreen    = screen.Style{FG: screen.Palette(2)}
-	stRed      = screen.Style{FG: screen.Palette(1), Attrs: screen.Bold}
-	stBlue     = screen.Style{FG: screen.Palette(4)}
-)
-
 // blockInfo is what block events say about one pane.
 type blockInfo struct {
 	proc     string
@@ -280,8 +264,7 @@ func spinFrame() string {
 
 // pill draws text on a colored background with rounded-off edges.
 func pill(g *screen.Grid, x, y, maxX int, text string, bg screen.Color) int {
-	edge := screen.Style{FG: bg}
-	body := screen.Style{FG: screen.Palette(0), BG: bg, Attrs: screen.Bold}
+	edge, body := pillStyles(bg)
 	need := screen.StringWidth(text) + 4
 	if x+need > maxX {
 		return x

@@ -53,16 +53,6 @@ type swRow struct {
 	score   int
 }
 
-var (
-	styleAccent    = screen.Style{FG: screen.Palette(5)}
-	styleAccentB   = screen.Style{FG: screen.Palette(5), Attrs: screen.Bold}
-	styleFrame     = screen.Style{FG: screen.Palette(8)}
-	styleHint      = screen.Style{FG: screen.Palette(8)}
-	styleRowSel    = screen.Style{Attrs: screen.Bold}
-	styleTab       = screen.Style{FG: screen.Palette(8)}
-	styleTabActive = screen.Style{FG: screen.Palette(0), BG: screen.Palette(5), Attrs: screen.Bold}
-)
-
 const openAnim = 110 * time.Millisecond
 
 // openSwitcher shows the switcher. With windows set, it starts on the

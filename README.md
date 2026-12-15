@@ -67,6 +67,14 @@ NAME` picks one, and `--layout NAME` or `TREX_LAYOUT` sets the first:
 
 The hint panel, toasts and `C-b a` work in every layout but `classic`.
 
+Colors come from your terminal's theme. TRex picks no hues for
+decoration: emphasis is bold, pills are reverse video (your foreground and
+background swapped), quiet text uses the theme's muted color (palette 8), and
+only meaningful states have color, from the theme's palette: yellow when
+something waits for you, red for errors, green when work is done. Set
+`TREX_ACCENT` for an accent: `cursor` (your terminal's cursor color), a
+palette number, or `#rrggbb`.
+
 `rex actions -C <trex client>` lists TRex's actions, and
 `rex do -C <trex client> pane.split direction=down` runs one. `C-b R` enters
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane

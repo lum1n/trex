@@ -182,7 +182,7 @@ func (a *App) paneLabel(win *rexapi.Window, idx int, block string, focused bool)
 		parts = append(parts, labelPart{text: shortPath(bi.cwd, 28), style: stGrey})
 		if a.isLocal(win, block) {
 			if br := a.gitBranch(bi.cwd); br != "" {
-				parts = append(parts, labelPart{text: glyphs.branch + " " + screen.Truncate(br, 20), style: screen.Style{FG: screen.Palette(5)}})
+				parts = append(parts, labelPart{text: glyphs.branch + " " + screen.Truncate(br, 20), style: styleAccent})
 			}
 		}
 	}
@@ -320,8 +320,9 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 			x0 := x
 			st, bst := stGrey, screen.Style{}
 			if active {
-				st = screen.Style{FG: screen.Palette(15), BG: screen.Palette(8), Attrs: screen.Bold}
-				bst = screen.Style{BG: screen.Palette(8)}
+				st = styleMutedFill
+				st.Attrs |= screen.Bold
+				bst = styleMutedFill
 				g.Fill(x, y, width, 1, screen.Cell{Width: 1, Style: bst})
 			}
 			x = g.Text(x, y, maxX, text, st)
@@ -329,7 +330,7 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 				x = g.Text(x, y, maxX, " ", bst)
 				bb := b
 				if active {
-					bb.style.BG = screen.Palette(8)
+					bb.style.BG = styleMutedFill.BG
 				}
 				x = drawBadge(g, x, y, maxX, bb)
 			}
@@ -339,7 +340,7 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 				a.call("session.focus_window", a.sess("window_id", id), nil)
 			})
 			if i < len(a.view.Windows)-1 {
-				x = g.Text(x, y, maxX, "│", screen.Style{FG: screen.Palette(8), Attrs: screen.Faint})
+				x = g.Text(x, y, maxX, "│", styleFrame)
 			}
 		}
 		if x+3 <= maxX {
@@ -547,8 +548,8 @@ func (a *App) drawIsland(g *screen.Grid) {
 	if x < 0 {
 		return
 	}
-	edge := screen.Style{FG: screen.Palette(0)}
-	bg := screen.Style{BG: screen.Palette(0)}
+	edge := screen.Style{FG: styleMutedFill.BG}
+	bg := styleMutedFill
 	g.Text(x, y, a.W, glyphs.capL, edge)
 	g.Fill(x+1, y, w-2, 1, screen.Cell{Width: 1, Style: bg})
 	px := x + 2
@@ -557,7 +558,7 @@ func (a *App) drawIsland(g *screen.Grid) {
 			px = g.Text(px, y, a.W, " ", bg)
 		}
 		st := p.style
-		st.BG = screen.Palette(0)
+		st.BG = styleMutedFill.BG
 		if p.spin {
 			px = g.Text(px, y, a.W, spinFrame(), st)
 			if p.text != "" {
@@ -658,8 +659,6 @@ func (a *App) attention(block string) {
 		a.pushToast("✓ "+where+" is done", pillGreenC, 5*time.Second, block)
 	}
 }
-
-var pillGreenC = screen.Palette(2)
 
 // paneWhere names a pane for a toast: its program and window.
 func (a *App) paneWhere(block string) string {

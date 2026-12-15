@@ -8,18 +8,6 @@ import (
 	"trex/internal/screen"
 )
 
-// Colors, after tmux's defaults.
-var (
-	styleMessage      = screen.Style{FG: screen.Palette(0), BG: screen.Palette(3)}
-	styleBorder       = screen.Style{}
-	styleBorderActive = screen.Style{FG: screen.Palette(2)}
-	styleCopyPos      = screen.Style{FG: screen.Palette(0), BG: screen.Palette(3)}
-	styleDim          = screen.Style{Attrs: screen.Faint}
-	styleSelected     = screen.Style{FG: screen.Palette(0), BG: screen.Palette(3)}
-	stylePaneNum      = screen.Style{FG: screen.Palette(1), Attrs: screen.Bold}
-	stylePaneNumAct   = screen.Style{FG: screen.Palette(4), Attrs: screen.Bold}
-)
-
 func (a *App) render() {
 	if a.W <= 0 || a.H <= 0 {
 		return
