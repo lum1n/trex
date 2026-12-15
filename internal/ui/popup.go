@@ -79,7 +79,7 @@ func (a *App) togglePopup() {
 	case popupShow:
 		a.call("session.set_layer_state", a.sess("layer_id", layer, "state", "normal", "focus", true), nil)
 	case popupMove:
-		a.placePopup(block)
+		a.floatOver(block, "popup")
 	case popupCreate:
 		opts := map[string]any{}
 		if cwd := a.popupCwd(); cwd != "" {
@@ -104,16 +104,16 @@ func (a *App) togglePopup() {
 				return
 			}
 			a.popups[sid] = r.BlockID
-			a.placePopup(r.BlockID)
+			a.floatOver(r.BlockID, "popup")
 		})
 	}
 }
 
-// placePopup puts the popup block into a new floating layer of the active
-// window and focuses it. Rex floats only a block that is in a window's
+// floatOver puts a block, such as the popup, into a new floating layer of
+// the active window and focuses it. what names it in errors. Rex floats only a block that is in a window's
 // layout, so it goes beside a tiled pane first and floats from there; the
 // calls run in order, so the split never reaches the screen on its own.
-func (a *App) placePopup(block string) {
+func (a *App) floatOver(block, what string) {
 	anchor := ""
 	if w := a.activeWindow(); w != nil {
 		for _, l := range w.Layers {
@@ -128,12 +128,12 @@ func (a *App) placePopup(block string) {
 		}
 	}
 	if anchor == "" {
-		a.showErrorText("popup: the window has no tiled pane to open it over")
+		a.showErrorText(what + ": the window has no tiled pane to open it over")
 		return
 	}
 	fail := func(_ json.RawMessage, err error) {
 		if err != nil {
-			a.showError("popup", err)
+			a.showError(what, err)
 		}
 	}
 	a.call("session.move_block", a.sess("block_id", block, "anchor_block_id", anchor), fail)

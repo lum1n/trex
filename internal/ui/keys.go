@@ -223,6 +223,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		}
 	case "pane.popup":
 		a.togglePopup()
+	case "pane.edit_scrollback":
+		a.editScrollback()
 	case "pane.rename":
 		cur := ""
 		if win != nil {
