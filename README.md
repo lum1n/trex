@@ -40,7 +40,12 @@ rex.bind("ctrl+b>v", "pane.split", { direction = "right" })
 `C-b s` opens the switcher: a panel over your session with every session,
 a fuzzy filter, and a live miniature of the selected session's window
 (←/→ picks among its windows, ↵ goes there, ^R renames, ^X kills; typing a
-name that matches nothing offers to create it). `C-b w` opens it on the
+name that matches nothing offers to create it). It is also a sessionizer:
+when the filter matches fewer than three sessions, it lists directories
+too, from the directories of your panes and the subdirectories of
+`TREX_PROJECTS` (a `:`-separated list, `~/repos` by default). ↵ on one
+switches to the session named after the directory, or makes it with its
+shell started there. `C-b w` opens it on the
 current session's next window. Windows without a label of their own are
 named `DIR - PROGRAM` after their focused pane, such as `trex - nvim`.
 

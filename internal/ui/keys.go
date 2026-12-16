@@ -498,8 +498,11 @@ func (a *App) swapPane(next bool) {
 	}
 }
 
-func (a *App) newSession(name string) {
-	p := map[string]any{"initial_windows": []any{map[string]any{"layout": rexapi.ShellLayout()}}}
+func (a *App) newSession(name string) { a.newSessionIn(name, "") }
+
+// newSessionIn makes a session whose shell starts in dir, and attaches.
+func (a *App) newSessionIn(name, dir string) {
+	p := map[string]any{"initial_windows": []any{map[string]any{"layout": rexapi.ShellLayoutAt(dir)}}}
 	if name != "" {
 		p["label"] = name
 	}
