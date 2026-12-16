@@ -633,12 +633,12 @@ func (sw *switcher) key(a *App, k input.Key) bool {
 		if sw.move(1) {
 			sw.preview(a)
 		}
-	case k.Name == "left" || k.Name == "tab" && k.Mods&input.Shift != 0:
+	case k.Name == "left" || ctrl && k.Unshifted == 'h' || k.Name == "tab" && k.Mods&input.Shift != 0:
 		if v := sw.selView(a); v != nil && len(v.Windows) > 0 {
 			s.win = (s.win - 1 + len(v.Windows)) % len(v.Windows)
 			sw.preview(a)
 		}
-	case k.Name == "right" || k.Name == "tab":
+	case k.Name == "right" || ctrl && k.Unshifted == 'l' || k.Name == "tab":
 		if v := sw.selView(a); v != nil && len(v.Windows) > 0 {
 			s.win = (s.win + 1) % len(v.Windows)
 			sw.preview(a)
@@ -792,7 +792,7 @@ func (sw *switcher) draw(a *App, g *screen.Grid, area layout.Rect) {
 	if body.W-listW-2 >= 20 {
 		sw.drawPreview(a, g, layout.Rect{X: body.X + listW + 2, Y: body.Y, W: body.W - listW - 2, H: body.H})
 	}
-	hint := "↑↓ select  ←→ window  ↵ switch  ^R rename  ^X kill  esc close"
+	hint := "↑↓ ^J^K select  ←→ ^H^L window  ↵ switch  ^R rename  ^X kill  esc close"
 	if screen.StringWidth(hint) > in.W {
 		hint = "↑↓ ←→ ↵  ^R ^X  esc"
 	}
@@ -916,19 +916,40 @@ func (sw *switcher) drawPreview(a *App, g *screen.Grid, r layout.Rect) {
 		g.Text(r.X+(r.W-len(msg))/2, r.Y+r.H/2, r.X+r.W, msg, styleHint)
 		return
 	}
-	// Window tabs.
-	x := r.X
+	// Window tabs, scrolled so the selected one shows.
+	labels := make([]string, len(view.Windows))
 	for i, w := range view.Windows {
-		label := fmt.Sprintf(" %d %s ", i, screen.Truncate(a.windowName(w), 30))
-		st := styleTab
-		if i == s.win {
-			st = styleTabActive
+		labels[i] = fmt.Sprintf(" %d %s ", i, screen.Truncate(a.windowName(w), 30))
+	}
+	sel := min(s.win, len(labels)-1)
+	first := 0
+	for first < sel {
+		need := 0
+		for i := first; i <= sel; i++ {
+			need += screen.StringWidth(labels[i]) + 1
 		}
-		if x+screen.StringWidth(label) > r.X+r.W {
-			g.Text(x, r.Y, r.X+r.W, "…", styleHint)
+		if first > 0 {
+			need += 2 // the "…" before
+		}
+		if need-1 <= r.W {
 			break
 		}
-		x = g.Text(x, r.Y, r.X+r.W, label, st)
+		first++
+	}
+	x := r.X
+	if first > 0 {
+		x = g.Text(x, r.Y, r.X+r.W, "… ", styleHint)
+	}
+	for i := first; i < len(labels); i++ {
+		st := styleTab
+		if i == sel {
+			st = styleTabActive
+		}
+		if x+screen.StringWidth(labels[i]) > r.X+r.W {
+			g.Text(r.X+r.W-1, r.Y, r.X+r.W, "…", styleHint)
+			break
+		}
+		x = g.Text(x, r.Y, r.X+r.W, labels[i], st)
 		x++
 	}
 	// The window in miniature: its real layout, each pane showing its
