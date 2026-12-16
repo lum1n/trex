@@ -879,3 +879,94 @@ func (p *Pane) EncodeMouse(m MouseEvent) []byte {
 	}
 	return b
 }
+
+// KeyEvent is a key press for EncodeKey. Code is Rex's physical key name
+// (key_a, arrow_up), which libghostty spells the same way; the mods are
+// input.Mods bits (shift 1, ctrl 2, alt 4, super 8).
+type KeyEvent struct {
+	Code      string
+	Mods      uint8
+	Consumed  uint8
+	Text      string
+	Unshifted rune
+	Repeat    bool
+}
+
+func ghosttyMods(m uint8) libghostty.Mods {
+	var out libghostty.Mods
+	if m&1 != 0 {
+		out |= libghostty.ModShift
+	}
+	if m&2 != 0 {
+		out |= libghostty.ModCtrl
+	}
+	if m&4 != 0 {
+		out |= libghostty.ModAlt
+	}
+	if m&8 != 0 {
+		out |= libghostty.ModSuper
+	}
+	return out
+}
+
+// EncodeKey turns a key press into the bytes this pane's program expects,
+// honoring its modes (application cursor keys, the kitty keyboard
+// protocol), or nil if the key types nothing.
+func (p *Pane) EncodeKey(k KeyEvent) []byte {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.term == nil {
+		return nil
+	}
+	enc, err := libghostty.NewKeyEncoder()
+	if err != nil {
+		return nil
+	}
+	defer enc.Close()
+	enc.SetFromTerminal(p.term)
+	ev, err := libghostty.NewKeyEvent()
+	if err != nil {
+		return nil
+	}
+	defer ev.Close()
+	if k.Repeat {
+		ev.SetAction(libghostty.KeyActionRepeat)
+	} else {
+		ev.SetAction(libghostty.KeyActionPress)
+	}
+	key, err := libghostty.ParseKey(k.Code)
+	if err != nil {
+		key = libghostty.KeyUnidentified
+	}
+	ev.SetKey(key)
+	ev.SetMods(ghosttyMods(k.Mods))
+	ev.SetConsumedMods(ghosttyMods(k.Consumed))
+	if k.Text != "" {
+		ev.SetUTF8(k.Text)
+	}
+	if k.Unshifted != 0 {
+		ev.SetUnshiftedCodepoint(k.Unshifted)
+	}
+	b, err := enc.Encode(ev)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// EncodePaste turns pasted text into the bytes to write to this pane:
+// bracketed if its program asked for bracketed paste, with unsafe control
+// bytes made harmless.
+func (p *Pane) EncodePaste(text string) []byte {
+	p.mu.Lock()
+	bracketed := false
+	if p.term != nil {
+		bracketed, _ = p.term.Mode(libghostty.ModeBracketedPaste)
+	}
+	p.mu.Unlock()
+	b, err := libghostty.PasteEncode([]byte(text), bracketed)
+	if err != nil {
+		return nil
+	}
+	return b
+}

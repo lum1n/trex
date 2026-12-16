@@ -16,6 +16,7 @@ type procInfo struct {
 	Script string `json:"script"`
 	Argv0  string `json:"argv0"`
 	Name   string `json:"name"`
+	Cwd    string `json:"cwd"`
 }
 
 // label is how the process should be named: the first of script, argv0
@@ -57,6 +58,10 @@ func (a *App) pollProcNames(session string, view *rexapi.View) {
 			name := ""
 			if r.Foreground != nil {
 				name = r.Foreground.label()
+				if r.Foreground.Cwd != "" && a.info(block).cwd != r.Foreground.Cwd {
+					a.info(block).cwd = r.Foreground.Cwd
+					a.needDraw = true
+				}
 			} else if r.Child != nil {
 				name = r.Child.label()
 			}

@@ -31,22 +31,6 @@ var glyphs = func() glyphSet {
 	return g
 }()
 
-var (
-	stGrey     = screen.Style{FG: screen.Palette(8)}
-	stText     = screen.Style{}
-	stAccent   = screen.Style{FG: screen.Palette(5), Attrs: screen.Bold}
-	pillAccent = screen.Palette(5)
-	pillGrey   = screen.Palette(8)
-	pillYellow = screen.Palette(3)
-	pillBlue   = screen.Palette(4)
-	pillCyan   = screen.Palette(6)
-	pillRed    = screen.Palette(1)
-	stYellow   = screen.Style{FG: screen.Palette(3), Attrs: screen.Bold}
-	stGreen    = screen.Style{FG: screen.Palette(2)}
-	stRed      = screen.Style{FG: screen.Palette(1), Attrs: screen.Bold}
-	stBlue     = screen.Style{FG: screen.Palette(4)}
-)
-
 // blockInfo is what block events say about one pane.
 type blockInfo struct {
 	proc     string
@@ -55,6 +39,10 @@ type blockInfo struct {
 	progress *progStatus           // OSC 9;4
 	ports    []int
 	lastRank int // the badge rank last seen, to notice what newly needs the user
+	// resume is the record a restart would resume, read as the program
+	// exited; resumeRead says it was read, even if there was none.
+	resume     *resumeRecord
+	resumeRead bool
 }
 
 type progStatus struct {
@@ -80,10 +68,7 @@ func (a *App) statusEvent(be rexapi.BlockEvent) bool {
 	switch be.Name {
 	case "process_changed":
 		var p struct {
-			Foreground *struct {
-				procInfo
-				Cwd string `json:"cwd"`
-			} `json:"foreground"`
+			Foreground *procInfo `json:"foreground"`
 		}
 		json.Unmarshal(be.Payload, &p)
 		bi := a.info(be.BlockID)
@@ -280,8 +265,7 @@ func spinFrame() string {
 
 // pill draws text on a colored background with rounded-off edges.
 func pill(g *screen.Grid, x, y, maxX int, text string, bg screen.Color) int {
-	edge := screen.Style{FG: bg}
-	body := screen.Style{FG: screen.Palette(0), BG: bg, Attrs: screen.Bold}
+	edge, body := pillStyles(bg)
 	need := screen.StringWidth(text) + 4
 	if x+need > maxX {
 		return x
@@ -436,7 +420,7 @@ func (a *App) drawWindowList(g *screen.Grid, x, y, maxX int) {
 	activeIdx := 0
 	for i, w := range a.view.Windows {
 		active := w.WindowID == a.view.ActiveWindowID
-		t := tab{w: w, active: active, text: fmt.Sprintf("%d %s", i, screen.Truncate(a.windowName(w), 20))}
+		t := tab{w: w, active: active, text: fmt.Sprintf("%d %s", i, screen.Truncate(a.windowName(w), 30))}
 		t.badges = a.windowBadges(w, active)
 		t.width = screen.StringWidth(t.text) + 2
 		if active {
@@ -540,6 +524,9 @@ func (a *App) statusRight() []segment {
 	}
 	if a.copy != nil {
 		out = append(out, segment{text: "COPY", pill: pillCyan, isPill: true})
+	}
+	if a.syncOn() {
+		out = append(out, segment{text: syncText, pill: pillBlue, isPill: true})
 	}
 	win := a.activeWindow()
 	focused := a.focusedBlock()

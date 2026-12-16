@@ -40,9 +40,20 @@ rex.bind("ctrl+b>v", "pane.split", { direction = "right" })
 `C-b s` opens the switcher: a panel over your session with every session,
 a fuzzy filter, and a live miniature of the selected session's window
 (←/→ picks among its windows, ↵ goes there, ^R renames, ^X kills; typing a
-name that matches nothing offers to create it). `C-b w` opens it on the
+name that matches nothing offers to create it). It is also a sessionizer:
+when the filter matches fewer than three sessions, it lists directories
+too, from the directories of your panes and the subdirectories of
+`TREX_PROJECTS` (a `:`-separated list, `~/repos` by default). ↵ on one
+switches to the session named after the directory, or makes it with its
+shell started there. `C-b w` opens it on the
 current session's next window. Windows without a label of their own are
-named after the program running in them, as in tmux.
+named `DIR - PROGRAM` after their focused pane, such as `trex - nvim`.
+
+`C-b space` opens the command palette: every TRex action and every action
+the server offers (from `init.lua` or a block), with its category and the
+key bound to it, under the same fuzzy filter. ↵ runs the selected action;
+one that needs arguments, such as Select Window, opens the command prompt
+with its command typed for you to finish.
 
 The status line shows the session and windows as pills, and badges from
 what Rex knows about each pane: a spinner (with a percentage) while a program
@@ -67,6 +78,19 @@ NAME` picks one, and `--layout NAME` or `TREX_LAYOUT` sets the first:
 
 The hint panel, toasts and `C-b a` work in every layout but `classic`.
 
+Colors come from your terminal's theme. TRex picks no hues for
+decoration: emphasis is bold, pills are reverse video (your foreground and
+background swapped), quiet text uses the theme's muted color (palette 8), and
+only meaningful states have color, from the theme's palette: yellow when
+something waits for you, red for errors, green when work is done. Set
+`TREX_ACCENT` for an accent: `cursor` (your terminal's cursor color), a
+palette number, or `#rrggbb`.
+
+`TREX_DIM=1` (or `:set dim on`, `:set dim off`) draws panes without focus
+faint, keeping their own colors. It is off by default, and never dims a
+pane in copy mode or while `C-b q`, the switcher or a picker is showing
+panes.
+
 `C-b u` (`client.hints`, or `:hints`) labels the URLs, paths (with
 `:line`), git hashes, IP addresses and `localhost:PORT`s on the focused
 pane's screen with one or two letters, nearest the cursor first. Type a label
@@ -79,9 +103,56 @@ it: URLs and ports with `xdg-open` (`open` on macOS), paths in `$EDITOR
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
 
+New panes (`C-b %`, `C-b "`), new windows (`C-b c`) and `C-b !` start their
+shell in the focused pane's directory, or in your home directory when that
+directory is unknown or the pane runs on another host. The `pane.split`,
+`window.new` and `pane.break` actions take `cwd = "home"` to always start in
+the home directory:
+
+```lua
+rex.bind("ctrl+b>shift+c", "window.new", { cwd = "home" })
+```
+
+``C-b ` `` (action `pane.popup`, `:display-popup`) toggles a scratch shell
+that floats over the window. Each session has one, and it opens in the
+focused pane's directory. When the popup has focus, ``C-b ` `` hides it;
+otherwise it shows the popup and focuses it, bringing it to the current
+window if it was in another one. Hiding only minimizes its layer, so the
+shell keeps running and comes back with its screen and scrollback as you
+left them. After a restart TRex finds the popup again by its label, `popup`.
+
+`:sync` (action `window.sync`, or tmux's `:setw synchronize-panes [on|off]`)
+toggles synchronize-panes for the current window: what you type and paste
+goes to every tiled pane in it, and every layout shows a ⇉ SYNC badge while
+it is on. The focused pane gets input as usual; the others get it written to
+their terminal, encoded for each one's modes. Typing in a floating pane or
+the popup stays in that pane.
+
+When a pane's program exits and the pane stays open, it shows `exited N ·
+r rerun · x close`: in its top border in the `focus` layout, over its bottom
+line otherwise. With the pane focused, `r` (action `pane.respawn`,
+`:respawn-pane`) starts the program again in the same place: the command
+Rex's Program Resume chose for the terminal, such as `claude --resume ID`,
+or else a new shell, in the same directory. TRex asks first if Rex doesn't
+trust the command. `x` closes the pane. `:respawn-pane -k` also replaces a
+pane whose program still runs.
+
+`C-b e` (action `pane.edit_scrollback`, `:edit-scrollback`) opens the
+focused pane's screen and scrollback as plain text in `$VISUAL` or
+`$EDITOR`, in a floating pane over the window: trailing spaces trimmed and
+wrapped lines joined, so each line is one the program wrote. The text goes
+to a temp file that is deleted when the editor exits, and the pane closes
+with it. It needs a server on this machine, since the editor opens a file
+TRex writes.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.
+
+When the connection to the server drops, TRex keeps showing the last frame
+with a `reconnecting… (attempt N)` pill at the top and retries for about
+90 seconds. `C-b d` still detaches meanwhile. Once it is back, the panes
+pick up where they left off.
 
 Set `TREX_LOG=/path` to log actions and errors. `go run ./tools/sockproxy
 LISTEN.sock TARGET.sock` sits between TRex and a server; `kill -USR1` on it

@@ -3,6 +3,8 @@ package ui
 import (
 	"os"
 	"testing"
+	"trex/internal/actions"
+	"trex/internal/rexapi"
 )
 
 func TestFuzzy(t *testing.T) {
@@ -76,5 +78,96 @@ func TestRowLine(t *testing.T) {
 		if cols[i] != want[i] {
 			t.Fatalf("cols %v, want %v", cols, want)
 		}
+	}
+}
+
+func TestWindowName(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	a := &App{blocks: map[string]*blockInfo{}, procNames: map[string]string{}}
+	w := rexapi.Window{Label: "Window 89abcdef", FocusedBlockID: "b"}
+	a.procNames["b"] = "nvim"
+	a.blocks["b"] = &blockInfo{cwd: home + "/repos/trex"}
+	if got := a.windowName(w); got != "trex - nvim" {
+		t.Fatalf("got %q", got)
+	}
+	a.blocks["b"].cwd = home
+	if got := a.windowName(w); got != "~ - nvim" {
+		t.Fatalf("home: got %q", got)
+	}
+	a.blocks["b"].cwd = "/srv/a-really-long-project-directory-name"
+	if got := a.windowName(w); got != "a-really-long-p… - nvim" {
+		t.Fatalf("long: got %q", got)
+	}
+	w.Label = "editor" // a label someone chose wins
+	if got := a.windowName(w); got != "editor" {
+		t.Fatalf("label: got %q", got)
+	}
+}
+
+func TestPalette(t *testing.T) {
+	r := &actions.KeymapResult{Bindings: actions.Defaults(),
+		Actions: []actions.ServerAction{{Name: "com.example.clear", Kind: "lua", Title: "Clear Screen"}}}
+	p := &palette{items: paletteItems(actions.NewKeymap(r))}
+	var split, clear *palItem
+	for i := range p.items {
+		switch p.items[i].name {
+		case "pane.split":
+			split = &p.items[i]
+		case "com.example.clear":
+			clear = &p.items[i]
+		case "client.palette":
+			t.Fatal("the palette lists itself")
+		}
+	}
+	if split == nil || split.key != "^b %" || split.category != "Pane" {
+		t.Fatalf("split: %+v", split)
+	}
+	if clear == nil || clear.category != "Lua" || clear.title != "Clear Screen" {
+		t.Fatalf("server action: %+v", clear)
+	}
+	p.query = []rune("clrscr")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != clear {
+		t.Fatalf("clrscr: %+v", p.rows)
+	}
+	// The command name finds an action too.
+	p.query = []rune("split-window")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != split {
+		t.Fatalf("split-window: %+v", p.rows)
+	}
+}
+
+func TestNewShellCwd(t *testing.T) {
+	a := &App{hostID: "h1", blocks: map[string]*blockInfo{"b": {cwd: "/srv/proj"}}}
+	a.view = &rexapi.View{ActiveWindowID: "w", Windows: []rexapi.Window{{WindowID: "w", FocusedBlockID: "b",
+		Layers: []rexapi.Layer{{Blocks: []rexapi.Block{{BlockID: "b", HostID: "h1"}}}}}}}
+	if got := a.newShellCwd(""); got != "/srv/proj" {
+		t.Fatalf("default: got %q", got)
+	}
+	if got := a.newShellCwd("pane"); got != "/srv/proj" {
+		t.Fatalf("pane: got %q", got)
+	}
+	if got := a.newShellCwd("home"); got != "" {
+		t.Fatalf("home: got %q", got)
+	}
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h2"
+	if got := a.newShellCwd("pane"); got != "" {
+		t.Fatalf("other host: got %q", got)
+	}
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h1"
+	a.blocks["b"].cwd = ""
+	if got := a.newShellCwd("pane"); got != "" {
+		t.Fatalf("unknown cwd: got %q", got)
+	}
+}
+
+func TestShellLayoutAt(t *testing.T) {
+	block := rexapi.ShellLayoutAt("/srv/proj")["block"].(map[string]any)
+	if block["options"].(map[string]any)["cwd"] != "/srv/proj" {
+		t.Fatalf("got %v", block)
+	}
+	if _, ok := rexapi.ShellLayoutAt("")["block"].(map[string]any)["options"]; ok {
+		t.Fatal("empty cwd sent options")
 	}
 }

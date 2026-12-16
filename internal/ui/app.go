@@ -99,6 +99,13 @@ type App struct {
 	procAsked   map[string]time.Time // block -> when we last asked
 	themeSent   map[string]bool
 	themeTimer  *time.Timer
+	popups      map[string]string // session -> its popup shell's block
+	synced      map[string]bool   // window IDs with synchronize-panes on
+
+	ctx          context.Context // lives as long as Attach
+	reconnecting int             // attempt number while the connection is down, else 0
+	respawning   map[string]bool // exited block -> its replacement is under way
+	dim          bool            // draw panes without focus faint
 }
 
 // New makes an app on a connected client.
@@ -116,6 +123,7 @@ func New(api *rexapi.Client, opts Options) *App {
 	}
 	return &App{
 		lay:         lay,
+		dim:         initialDim(),
 		api:         api,
 		opts:        opts,
 		panes:       map[string]*pane.Pane{},
@@ -154,6 +162,9 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 	if !term.IsTerminal(int(a.in.Fd())) {
 		return "", errors.New("trex needs a terminal: stdin is not a tty")
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	a.ctx = ctx
 	if err := a.attach(ctx, sessionID); err != nil {
 		return "", err
 	}
@@ -202,6 +213,11 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 		if a.needDraw {
 			a.drawMaybe()
 		}
+		// While a reconnect runs, the old connection's Done stays closed.
+		var lost <-chan struct{}
+		if a.reconnecting == 0 {
+			lost = a.api.Done()
+		}
 		select {
 		case b, ok := <-ttyIn:
 			if !ok {
@@ -237,8 +253,8 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 				a.message = ""
 			}
 			a.needDraw = true
-		case <-a.api.Done():
-			a.reconnect(ctx)
+		case <-lost:
+			a.startReconnect()
 		case <-term:
 			a.leave("[terminated]")
 		case err := <-a.quit:
@@ -312,6 +328,9 @@ func (a *App) call(method string, payload any, then func(json.RawMessage, error)
 
 func (a *App) showError(what string, err error) {
 	logf("error: %s: %v", what, err)
+	if a.reconnecting > 0 {
+		return // every call fails until the connection is back; the pill says so
+	}
 	var re *rexapi.Error
 	if errors.As(err, &re) {
 		a.showMessage(re.Message)
@@ -543,6 +562,7 @@ func (a *App) blockEvent(be rexapi.BlockEvent) {
 		}
 		a.showMessage(msg)
 	case "child_exited":
+		a.snapshotResume(be.BlockID)
 		a.needDraw = true
 	}
 }
@@ -718,24 +738,83 @@ func (a *App) windowIndex(id string) int {
 	return -1
 }
 
-func (a *App) reconnect(ctx context.Context) {
-	a.showErrorText("Connection to the server lost; reconnecting…")
-	a.render()
-	for i := 0; i < 30; i++ {
-		if err := a.api.Reconnect(ctx); err == nil {
-			if err := a.attach(ctx, a.sessionID); err != nil {
-				a.leave("[lost session: " + err.Error() + "]")
+// startReconnect retries the control connection in the background. The
+// main loop keeps running meanwhile: it draws the last frame with a
+// "reconnecting…" pill and handles keys, so C-b d still detaches. Panes
+// resume their data streams on their own once control is back.
+func (a *App) startReconnect() {
+	if a.reconnecting > 0 {
+		return
+	}
+	logf("connection lost: %v; reconnecting", a.api.Err())
+	a.reconnecting = 1
+	a.needDraw = true
+	ctx := a.ctx
+	post := func(fn func()) bool {
+		select {
+		case a.calls <- fn:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	go func() {
+		for i := range reconnectAttempts {
+			if i > 0 && !post(func() { a.reconnecting = i + 1; a.needDraw = true }) {
 				return
 			}
-			a.loadKeymap()
-			a.sizes = map[string][2]int{}
-			a.syncPanes()
-			a.showMessage("Reconnected")
-			return
+			err := a.api.Reconnect(ctx)
+			if err == nil {
+				post(a.reconnected)
+				return
+			}
+			logf("reconnect attempt %d: %v", i+1, err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(reconnectDelay(i)):
+			}
 		}
-		time.Sleep(time.Duration(200*(i+1)) * time.Millisecond)
+		post(func() { a.leave("[lost server]") })
+	}()
+}
+
+// reconnectAttempts and reconnectDelay give up after about 90 s.
+const reconnectAttempts = 30
+
+func reconnectDelay(i int) time.Duration {
+	return time.Duration(200*(i+1)) * time.Millisecond
+}
+
+// reconnected runs on the main loop once the control connection is back:
+// it attaches to the session again and picks up where it left off.
+func (a *App) reconnected() {
+	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
+	defer cancel()
+	err := a.attach(ctx, a.sessionID)
+	a.reconnecting = 0
+	a.needDraw = true
+	if err != nil {
+		if a.connLost() {
+			return // dropped again; the main loop starts over
+		}
+		a.leave("[lost session: " + err.Error() + "]")
+		return
 	}
-	a.leave("[lost server]")
+	a.loadKeymap()
+	a.sizes = map[string][2]int{}
+	a.syncPanes()
+	a.showMessage("Reconnected")
+}
+
+// connLost says whether the control connection is down.
+func (a *App) connLost() bool {
+	select {
+	case <-a.api.Done():
+		return true
+	default:
+		return false
+	}
 }
 
 // leave ends the client with a message to print.

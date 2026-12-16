@@ -35,13 +35,17 @@ func obj(props map[string]any, required ...string) map[string]any {
 	return o
 }
 
+// cwdArg picks where a new shell starts: the focused pane's directory
+// (the default) or the home directory.
+var cwdArg = enum("pane", "home")
+
 var dirArg = obj(map[string]any{"direction": enum("left", "right", "up", "down")}, "direction")
 
 // All lists TRex's client actions.
 var All = []Action{
 	{Name: "pane.split", Title: "Split Pane", Category: "Pane", Command: "split-window",
-		Description: "Split the focused pane, putting a new shell on the given side.",
-		Args:        obj(map[string]any{"direction": enum("left", "right", "up", "down")})},
+		Description: "Split the focused pane, putting a new shell on the given side. It starts in the focused pane's directory, or the home directory with cwd=home.",
+		Args:        obj(map[string]any{"direction": enum("left", "right", "up", "down"), "cwd": cwdArg})},
 	{Name: "pane.close", Title: "Close Pane", Category: "Pane", Command: "kill-pane",
 		Description: "Close the focused pane after asking.",
 		Args:        obj(map[string]any{"confirm": map[string]any{"type": "boolean"}})},
@@ -55,9 +59,17 @@ var All = []Action{
 	{Name: "pane.swap", Title: "Swap Pane", Category: "Pane", Command: "swap-pane",
 		Args: obj(map[string]any{"direction": enum("next", "previous")})},
 	{Name: "pane.break", Title: "Break Pane", Category: "Pane", Command: "break-pane",
-		Description: "Move the focused pane into a new window of its own."},
+		Description: "Move the focused pane into a new window of its own.",
+		Args:        obj(map[string]any{"cwd": cwdArg})},
 	{Name: "pane.float", Title: "Float Pane", Category: "Pane", Command: "float-pane",
 		Description: "Move the focused pane into a floating layer."},
+	{Name: "pane.popup", Title: "Popup Shell", Category: "Pane", Command: "display-popup",
+		Description: "Show or hide the session's scratch shell, a floating pane that keeps running while hidden."},
+	{Name: "pane.edit_scrollback", Title: "Edit Scrollback", Category: "Pane", Command: "edit-scrollback",
+		Description: "Open the focused pane's screen and scrollback as text in $EDITOR, in a floating pane."},
+	{Name: "pane.respawn", Title: "Respawn Pane", Category: "Pane", Command: "respawn-pane",
+		Description: "Start the focused pane's program again in its place, after it exited: the command Program Resume chose for it, or a new shell, in the same directory. With kill, also a pane that still runs.",
+		Args:        obj(map[string]any{"kill": map[string]any{"type": "boolean"}})},
 	{Name: "pane.join", Title: "Join Pane", Category: "Pane", Command: "join-pane",
 		Description: "Move the focused pane beside the focused pane of another window.",
 		Args: obj(map[string]any{"index": map[string]any{"type": "integer", "minimum": 0},
@@ -71,7 +83,9 @@ var All = []Action{
 	{Name: "client.layout", Title: "Switch Layout", Category: "Client", Command: "layout",
 		Description: "Switch to another layout of TRex's chrome, or the next one.",
 		Args:        obj(map[string]any{"name": enum("classic", "focus", "tabs", "rail", "island")})},
-	{Name: "window.new", Title: "New Window", Category: "Window", Command: "new-window"},
+	{Name: "window.new", Title: "New Window", Category: "Window", Command: "new-window",
+		Description: "Open a new window with a shell in the focused pane's directory, or the home directory with cwd=home.",
+		Args:        obj(map[string]any{"cwd": cwdArg})},
 	{Name: "window.next", Title: "Next Window", Category: "Window", Command: "next-window"},
 	{Name: "window.previous", Title: "Previous Window", Category: "Window", Command: "previous-window"},
 	{Name: "window.last", Title: "Last Window", Category: "Window", Command: "last-window"},
@@ -80,6 +94,9 @@ var All = []Action{
 	{Name: "window.close", Title: "Close Window", Category: "Window", Command: "kill-window",
 		Args: obj(map[string]any{"confirm": map[string]any{"type": "boolean"}})},
 	{Name: "window.rename", Title: "Rename Window", Category: "Window", Command: "rename-window"},
+	{Name: "window.sync", Title: "Synchronize Panes", Category: "Window", Command: "synchronize-panes",
+		Description: "Send what you type and paste to every tiled pane in the window, or stop. It toggles without a state.",
+		Args:        obj(map[string]any{"state": enum("on", "off", "toggle")})},
 	{Name: "window.choose", Title: "Choose Window", Category: "Window", Command: "choose-window"},
 	{Name: "session.choose", Title: "Choose Session", Category: "Session", Command: "choose-session"},
 	{Name: "session.rename", Title: "Rename Session", Category: "Session", Command: "rename-session"},
@@ -88,6 +105,8 @@ var All = []Action{
 	{Name: "session.previous", Title: "Previous Session", Category: "Session", Command: "switch-client -p"},
 	{Name: "client.detach", Title: "Detach", Category: "Client", Command: "detach-client"},
 	{Name: "client.command_prompt", Title: "Command Prompt", Category: "Client", Command: "command-prompt"},
+	{Name: "client.palette", Title: "Command Palette", Category: "Client", Command: "command-palette",
+		Description: "Find an action by name and run it."},
 	{Name: "client.copy_mode", Title: "Copy Mode", Category: "Client", Command: "copy-mode"},
 	{Name: "client.hints", Title: "Hints", Category: "Client", Command: "hints",
 		Description: "Label the URLs, paths, git hashes and addresses on the focused pane's screen; type a label to copy one, or the label in capitals to open it."},
@@ -105,6 +124,17 @@ func init() {
 	for i := range All {
 		All[i].Kind = "client"
 	}
+}
+
+// NeedsArgs reports whether the action has arguments it can't run without.
+func (a *Action) NeedsArgs() bool {
+	switch r := a.Args["required"].(type) {
+	case []string:
+		return len(r) > 0
+	case []any:
+		return len(r) > 0
+	}
+	return false
 }
 
 // Find returns the action named name.
@@ -171,6 +201,8 @@ func Defaults() []Binding {
 		b(p+"shift+]", "pane.swap", `{"direction":"next"}`),
 		b(p+"shift+1", "pane.break"),
 		b(p+"q", "pane.display"),
+		b(p+"`", "pane.popup"),
+		b(p+"e", "pane.edit_scrollback"),
 		b(p+Prefix, "pane.send_prefix"),
 		b(p+"a", "pane.next_attention"),
 		b(p+"shift+l", "client.layout"),
@@ -187,6 +219,7 @@ func Defaults() []Binding {
 		b(p+"shift+0", "session.next"),
 		b(p+"d", "client.detach"),
 		b(p+"shift+;", "client.command_prompt"),
+		b(p+"space", "client.palette"),
 		b(p+"[", "client.copy_mode"),
 		b(p+"pageup", "client.copy_mode"),
 		b(p+"]", "client.paste"),
@@ -267,6 +300,7 @@ type Keymap struct {
 	raw      []Binding // as the server spelled them, same order
 	modes    map[string]Mode
 	server   map[string]bool
+	actions  []ServerAction // as the server listed them
 }
 
 // NewKeymap builds a keymap from a client.keymap result.
@@ -287,6 +321,7 @@ func NewKeymap(r *KeymapResult) *Keymap {
 	for _, a := range r.Actions {
 		k.server[a.Name] = true
 	}
+	k.actions = r.Actions
 	return k
 }
 
@@ -299,6 +334,36 @@ func Fallback() *Keymap {
 
 // Bindings lists the bindings as the server spelled them.
 func (k *Keymap) Bindings() []Binding { return k.raw }
+
+// ServerActions lists the actions the server offers, as it listed them.
+func (k *Keymap) ServerActions() []ServerAction { return k.actions }
+
+// KeyFor is the binding that runs an action, as the server spelled it:
+// one outside modes before one in a mode, and one without arguments before
+// one with. It is nil when no key runs the action.
+func (k *Keymap) KeyFor(name string) *Binding {
+	var best *Binding
+	rank := func(b *Binding) int {
+		r := 0
+		if b.Mode != "" {
+			r += 2
+		}
+		if len(b.Args) > 0 && string(b.Args) != "null" && string(b.Args) != "{}" {
+			r++
+		}
+		return r
+	}
+	for i := range k.raw {
+		b := &k.raw[i]
+		if b.Action != name {
+			continue
+		}
+		if best == nil || rank(b) < rank(best) {
+			best = b
+		}
+	}
+	return best
+}
 
 // HasMode reports whether the keymap has a mode.
 func (k *Keymap) HasMode(name string) bool { _, ok := k.modes[name]; return ok }

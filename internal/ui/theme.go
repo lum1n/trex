@@ -76,6 +76,12 @@ func (a *App) handleOSC(text string) {
 			a.theme.bg = c
 		case "12":
 			a.theme.cursor = c
+			if accentFromCursor {
+				if col, ok := hexColor(c); ok {
+					setAccent(col)
+					a.renderer.Invalidate()
+				}
+			}
 		}
 	case "4":
 		idx, col, ok := strings.Cut(rest, ";")
