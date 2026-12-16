@@ -120,3 +120,37 @@ func TestPalette(t *testing.T) {
 		t.Fatalf("split-window: %+v", p.rows)
 	}
 }
+
+func TestNewShellCwd(t *testing.T) {
+	a := &App{hostID: "h1", blocks: map[string]*blockInfo{"b": {cwd: "/srv/proj"}}}
+	a.view = &rexapi.View{ActiveWindowID: "w", Windows: []rexapi.Window{{WindowID: "w", FocusedBlockID: "b",
+		Layers: []rexapi.Layer{{Blocks: []rexapi.Block{{BlockID: "b", HostID: "h1"}}}}}}}
+	if got := a.newShellCwd(""); got != "/srv/proj" {
+		t.Fatalf("default: got %q", got)
+	}
+	if got := a.newShellCwd("pane"); got != "/srv/proj" {
+		t.Fatalf("pane: got %q", got)
+	}
+	if got := a.newShellCwd("home"); got != "" {
+		t.Fatalf("home: got %q", got)
+	}
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h2"
+	if got := a.newShellCwd("pane"); got != "" {
+		t.Fatalf("other host: got %q", got)
+	}
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h1"
+	a.blocks["b"].cwd = ""
+	if got := a.newShellCwd("pane"); got != "" {
+		t.Fatalf("unknown cwd: got %q", got)
+	}
+}
+
+func TestShellLayoutAt(t *testing.T) {
+	block := rexapi.ShellLayoutAt("/srv/proj")["block"].(map[string]any)
+	if block["options"].(map[string]any)["cwd"] != "/srv/proj" {
+		t.Fatalf("got %v", block)
+	}
+	if _, ok := rexapi.ShellLayoutAt("")["block"].(map[string]any)["options"]; ok {
+		t.Fatal("empty cwd sent options")
+	}
+}
