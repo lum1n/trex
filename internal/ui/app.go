@@ -100,6 +100,7 @@ type App struct {
 	themeSent   map[string]bool
 	themeTimer  *time.Timer
 	popups      map[string]string // session -> its popup shell's block
+	synced      map[string]bool   // window IDs with synchronize-panes on
 
 	ctx          context.Context // lives as long as Attach
 	reconnecting int             // attempt number while the connection is down, else 0
