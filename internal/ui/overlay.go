@@ -325,9 +325,10 @@ var commandAliases = map[string]string{
 	"selectp": "select-pane", "selectw": "select-window", "resizep": "resize-pane",
 	"renamew": "rename-window", "rename": "rename-session", "detach": "detach-client",
 	"next": "next-window", "prev": "previous-window", "last": "last-window", "lastp": "last-pane",
-	"swapp": "swap-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
+	"swapp": "swap-pane", "respawnp": "respawn-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
 	"display": "display-message", "send": "send-keys", "setb": "set-buffer", "setw": "set-window-option",
+	"set-option": "set",
 }
 
 // runCommand runs a tmux-style command line.
@@ -443,6 +444,8 @@ func (a *App) runOne(line string) {
 		run("pane.float", nil)
 	case "display-popup", "popup":
 		run("pane.popup", nil)
+	case "respawn-pane":
+		run("pane.respawn", map[string]any{"kill": has("k")})
 	case "join-pane", "move-pane":
 		t := strings.TrimPrefix(flags["t"], ":")
 		i, err := strconv.Atoi(t)
@@ -527,6 +530,15 @@ func (a *App) runOne(line string) {
 		run("client.paste", nil)
 	case "set-buffer":
 		a.paste = arg
+	case "set":
+		var name, value string
+		if len(rest) > 0 {
+			name = rest[0]
+		}
+		if len(rest) > 1 {
+			value = rest[1]
+		}
+		a.setOption(name, value)
 	case "list-keys":
 		run("client.list_keys", nil)
 	case "display-panes":

@@ -75,10 +75,25 @@ something waits for you, red for errors, green when work is done. Set
 `TREX_ACCENT` for an accent: `cursor` (your terminal's cursor color), a
 palette number, or `#rrggbb`.
 
+`TREX_DIM=1` (or `:set dim on`, `:set dim off`) draws panes without focus
+faint, keeping their own colors. It is off by default, and never dims a
+pane in copy mode or while `C-b q`, the switcher or a picker is showing
+panes.
+
 `rex actions -C <trex client>` lists TRex's actions, and
 `rex do -C <trex client> pane.split direction=down` runs one. `C-b R` enters
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
+
+New panes (`C-b %`, `C-b "`), new windows (`C-b c`) and `C-b !` start their
+shell in the focused pane's directory, or in your home directory when that
+directory is unknown or the pane runs on another host. The `pane.split`,
+`window.new` and `pane.break` actions take `cwd = "home"` to always start in
+the home directory:
+
+```lua
+rex.bind("ctrl+b>shift+c", "window.new", { cwd = "home" })
+```
 
 ``C-b ` `` (action `pane.popup`, `:display-popup`) toggles a scratch shell
 that floats over the window. Each session has one, and it opens in the
@@ -95,9 +110,23 @@ it is on. The focused pane gets input as usual; the others get it written to
 their terminal, encoded for each one's modes. Typing in a floating pane or
 the popup stays in that pane.
 
+When a pane's program exits and the pane stays open, it shows `exited N ·
+r rerun · x close`: in its top border in the `focus` layout, over its bottom
+line otherwise. With the pane focused, `r` (action `pane.respawn`,
+`:respawn-pane`) starts the program again in the same place: the command
+Rex's Program Resume chose for the terminal, such as `claude --resume ID`,
+or else a new shell, in the same directory. TRex asks first if Rex doesn't
+trust the command. `x` closes the pane. `:respawn-pane -k` also replaces a
+pane whose program still runs.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.
+
+When the connection to the server drops, TRex keeps showing the last frame
+with a `reconnecting… (attempt N)` pill at the top and retries for about
+90 seconds. `C-b d` still detaches meanwhile. Once it is back, the panes
+pick up where they left off.
 
 Set `TREX_LOG=/path` to log actions and errors. `go run ./tools/sockproxy
 LISTEN.sock TARGET.sock` sits between TRex and a server; `kill -USR1` on it

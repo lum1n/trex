@@ -39,6 +39,10 @@ type blockInfo struct {
 	progress *progStatus           // OSC 9;4
 	ports    []int
 	lastRank int // the badge rank last seen, to notice what newly needs the user
+	// resume is the record a restart would resume, read as the program
+	// exited; resumeRead says it was read, even if there was none.
+	resume     *resumeRecord
+	resumeRead bool
 }
 
 type progStatus struct {
