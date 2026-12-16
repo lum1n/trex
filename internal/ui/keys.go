@@ -52,6 +52,7 @@ func (a *App) pasteText(text string) {
 		return
 	}
 	a.call("block.event", a.sess("block_id", b, "event", map[string]any{"type": "paste", "payload": map[string]any{"text": text}}), nil)
+	a.syncPaste(text)
 }
 
 func (a *App) handleKey(k input.Key) {
@@ -106,6 +107,9 @@ func (a *App) handleKey(k input.Key) {
 	if a.overlay != nil || a.copy != nil {
 		return
 	}
+	if a.exitKey(k) {
+		return
+	}
 	a.sendKey(k, nil)
 }
 
@@ -123,6 +127,11 @@ func (a *App) sendKey(k input.Key, prefix []string) {
 	// Typing returns a scrolled pane to the bottom, as a terminal does.
 	if pn := a.panes[b]; pn != nil {
 		pn.ScrollBottom()
+	}
+	// A key forwarded after a prefix stays in the focused pane: the
+	// others would need the prefix keys encoded too.
+	if len(prefix) == 0 {
+		a.syncKey(k)
 	}
 }
 
@@ -225,6 +234,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.togglePopup()
 	case "pane.edit_scrollback":
 		a.editScrollback()
+	case "pane.respawn":
+		a.respawnPane(focused, args.boolean("kill", false))
 	case "pane.rename":
 		cur := ""
 		if win != nil {
@@ -281,6 +292,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.openPrompt("(rename-window) ", cur, func(s string) {
 			a.call("session.set_window_label", a.sess("window_id", id, "label", s), nil)
 		})
+	case "window.sync":
+		a.setSync(args.str("state"))
 	case "window.choose":
 		a.openSwitcher(true)
 	case "session.choose":
@@ -552,16 +565,7 @@ func (a *App) newShellCwd(mode string) string {
 	if mode == "home" {
 		return ""
 	}
-	win := a.activeWindow()
-	if win == nil || a.hostID == "" {
-		return ""
-	}
-	b := win.Block(win.FocusedBlockID)
-	bi := a.blocks[win.FocusedBlockID]
-	if b == nil || b.HostID != a.hostID || bi == nil {
-		return ""
-	}
-	return bi.cwd
+	return a.paneCwd(a.focusedBlock())
 }
 
 // joinPane moves the focused pane beside the focused pane of window index.

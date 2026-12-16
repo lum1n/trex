@@ -81,6 +81,12 @@ func (a *App) togglePopup() {
 	case popupMove:
 		a.floatOver(block, "popup")
 	case popupCreate:
+		if popupAnchor(a.activeWindow(), "") == "" {
+			// Rex makes the shell outside any window; without a pane to
+			// float it from, it would stay there, hidden and running.
+			a.showErrorText(popupNoAnchor)
+			return
+		}
 		opts := map[string]any{}
 		if cwd := a.popupCwd(); cwd != "" {
 			opts["cwd"] = cwd
@@ -110,23 +116,12 @@ func (a *App) togglePopup() {
 }
 
 // floatOver puts a block, such as the popup, into a new floating layer of
-// the active window and focuses it. what names it in errors. Rex floats only a block that is in a window's
-// layout, so it goes beside a tiled pane first and floats from there; the
-// calls run in order, so the split never reaches the screen on its own.
+// the active window and focuses it; what names it in errors. Rex floats
+// only a block that is in a window's layout, so it goes beside a tiled pane
+// first and floats from there; the calls run in order, so the split never
+// reaches the screen on its own.
 func (a *App) floatOver(block, what string) {
-	anchor := ""
-	if w := a.activeWindow(); w != nil {
-		for _, l := range w.Layers {
-			if l.Kind == "tiled" {
-				l.Layout.Leaves(func(n *rexapi.Node) {
-					if anchor == "" && n.BlockID != block {
-						anchor = n.BlockID
-					}
-				})
-				break
-			}
-		}
-	}
+	anchor := popupAnchor(a.activeWindow(), block)
 	if anchor == "" {
 		a.showErrorText(what + ": the window has no tiled pane to open it over")
 		return
@@ -139,6 +134,28 @@ func (a *App) floatOver(block, what string) {
 	a.call("session.move_block", a.sess("block_id", block, "anchor_block_id", anchor), fail)
 	a.call("session.float_block", a.sess("block_id", block, "bounds", popupBounds), fail)
 	a.call("session.focus_block", a.sess("block_id", block), fail)
+}
+
+const popupNoAnchor = "popup: the window has no tiled pane to open it over"
+
+// popupAnchor is a tiled pane of w, other than block, for a floating pane
+// such as the popup to float from, or "".
+func popupAnchor(w *rexapi.Window, block string) string {
+	anchor := ""
+	if w == nil {
+		return ""
+	}
+	for _, l := range w.Layers {
+		if l.Kind == "tiled" {
+			l.Layout.Leaves(func(n *rexapi.Node) {
+				if anchor == "" && n.BlockID != block {
+					anchor = n.BlockID
+				}
+			})
+			break
+		}
+	}
+	return anchor
 }
 
 // popupCwd is the focused pane's directory, if it runs on the server's own

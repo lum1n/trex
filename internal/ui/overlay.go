@@ -316,7 +316,7 @@ func commandNames() []string {
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
 		"rename-window", "resize-pane", "select-layout", "select-pane", "select-window",
 		"send-keys", "send-prefix", "set-buffer", "split-window", "swap-pane", "switch-client",
-		"undo-close", "zoom", "layout", "next-attention",
+		"undo-close", "zoom", "layout", "next-attention", "sync", "set-window-option",
 	}
 }
 
@@ -325,9 +325,10 @@ var commandAliases = map[string]string{
 	"selectp": "select-pane", "selectw": "select-window", "resizep": "resize-pane",
 	"renamew": "rename-window", "rename": "rename-session", "detach": "detach-client",
 	"next": "next-window", "prev": "previous-window", "last": "last-window", "lastp": "last-pane",
-	"swapp": "swap-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
+	"swapp": "swap-pane", "respawnp": "respawn-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
-	"display": "display-message", "send": "send-keys", "setb": "set-buffer",
+	"display": "display-message", "send": "send-keys", "setb": "set-buffer", "setw": "set-window-option",
+	"set-option": "set",
 }
 
 // runCommand runs a tmux-style command line.
@@ -445,6 +446,8 @@ func (a *App) runOne(line string) {
 		run("pane.popup", nil)
 	case "edit-scrollback":
 		run("pane.edit_scrollback", nil)
+	case "respawn-pane":
+		run("pane.respawn", map[string]any{"kill": has("k")})
 	case "join-pane", "move-pane":
 		t := strings.TrimPrefix(flags["t"], ":")
 		i, err := strconv.Atoi(t)
@@ -529,6 +532,15 @@ func (a *App) runOne(line string) {
 		run("client.paste", nil)
 	case "set-buffer":
 		a.paste = arg
+	case "set":
+		var name, value string
+		if len(rest) > 0 {
+			name = rest[0]
+		}
+		if len(rest) > 1 {
+			value = rest[1]
+		}
+		a.setOption(name, value)
 	case "list-keys":
 		run("client.list_keys", nil)
 	case "display-panes":
@@ -545,6 +557,14 @@ func (a *App) runOne(line string) {
 		run("client.refresh", nil)
 	case "next-attention":
 		run("pane.next_attention", nil)
+	case "sync", "synchronize-panes":
+		a.runSync(arg)
+	case "set-window-option":
+		if len(rest) == 0 || rest[0] != "synchronize-panes" {
+			a.showErrorText("set-window-option: only synchronize-panes is supported")
+			return
+		}
+		a.runSync(strings.Join(rest[1:], " "))
 	case "layout":
 		var args map[string]any
 		if arg != "" {
