@@ -116,6 +116,11 @@ TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.
 
+When the connection to the server drops, TRex keeps showing the last frame
+with a `reconnecting… (attempt N)` pill at the top and retries for about
+90 seconds. `C-b d` still detaches meanwhile. Once it is back, the panes
+pick up where they left off.
+
 Set `TREX_LOG=/path` to log actions and errors. `go run ./tools/sockproxy
 LISTEN.sock TARGET.sock` sits between TRex and a server; `kill -USR1` on it
 drops every connection, to test reconnecting.
