@@ -63,7 +63,7 @@ func (a *App) handleKey(k input.Key) {
 	if len(a.prefix) == 0 {
 		if res, _, _, _ := a.km.Lookup(a.mode, nil, k); res == actions.Partial {
 			_, isPrompt := a.overlay.(*prompt)
-			startsSeq = !isPrompt
+			startsSeq = !isPrompt && !navKey(a.overlay, k)
 		}
 	}
 	if a.overlay != nil && len(a.prefix) == 0 && !startsSeq {
@@ -654,4 +654,24 @@ func (a *App) joinPane(index int, dir string) {
 		side = "before"
 	}
 	a.call("session.move_block", a.sess("block_id", focused, "anchor_block_id", target.FocusedBlockID, "direction", d, "side", side), nil)
+}
+
+// navKey reports whether k is one of the ctrl-letter motions a filtered
+// list (the palette, the switcher) takes for itself, so a binding that
+// starts a sequence on it, such as one of your own on ctrl-j, doesn't
+// swallow it.
+func navKey(o overlay, k input.Key) bool {
+	switch o.(type) {
+	case *palette, *switcher:
+	default:
+		return false
+	}
+	if k.Mods != input.Ctrl {
+		return false
+	}
+	switch k.Unshifted {
+	case 'j', 'k', 'n', 'p', 'h', 'l':
+		return true
+	}
+	return false
 }
