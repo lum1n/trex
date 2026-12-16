@@ -32,8 +32,9 @@ const (
 
 // Server says how to reach a Rex server: a Unix socket path or an http(s)/ws(s) base URL.
 type Server struct {
-	Socket  string // Unix socket path, if set
-	BaseURL string // ws:// or wss:// base when Socket is empty
+	Socket  string    // Unix socket path, if set
+	BaseURL string    // ws:// or wss:// base when Socket is empty
+	SSH     SSHTarget // a server reached through ssh, when SSH.Host is set
 }
 
 // ParseServer turns a -S value into a Server. An empty value finds the local server.
@@ -55,12 +56,20 @@ func ParseServer(s string) (Server, error) {
 		return Server{Socket: p}, nil
 	case strings.HasPrefix(s, "/"):
 		return Server{Socket: s}, nil
+	case strings.HasPrefix(s, "ssh://"):
+		t, err := parseSSH(s)
+		if err != nil {
+			return Server{}, err
+		}
+		return Server{SSH: t}, nil
 	case strings.HasPrefix(s, "ws://"), strings.HasPrefix(s, "wss://"):
 		return Server{BaseURL: strings.TrimRight(s, "/")}, nil
 	case strings.HasPrefix(s, "http://"):
 		return Server{BaseURL: "ws://" + strings.TrimRight(strings.TrimPrefix(s, "http://"), "/")}, nil
 	case strings.HasPrefix(s, "https://"):
 		return Server{BaseURL: "wss://" + strings.TrimRight(strings.TrimPrefix(s, "https://"), "/")}, nil
+	case strings.Contains(s, "://"):
+		return Server{}, fmt.Errorf("can't read server address %q: TRex doesn't know its scheme", s)
 	}
 	if _, _, err := net.SplitHostPort(s); err == nil {
 		return Server{BaseURL: "ws://" + s}, nil
@@ -93,6 +102,14 @@ func (s Server) Dial(ctx context.Context, path, subprotocol string) (*websocket.
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", sock)
+			},
+		}}
+		u = "ws://localhost" + path
+	} else if s.SSH.Host != "" {
+		t := s.SSH
+		opts.HTTPClient = &http.Client{Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return t.dial(ctx)
 			},
 		}}
 		u = "ws://localhost" + path

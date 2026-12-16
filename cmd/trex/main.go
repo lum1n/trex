@@ -31,9 +31,9 @@ Usage:
   trex version
 
 Options:
-  -S SERVER     Rex server: socket path, unix://PATH, host:port or a host
-                name such as a tailnet name (default: $REX_SERVER, else
-                the local server)
+  -S SERVER     Rex server: socket path, unix://PATH, host:port,
+                ssh://[USER@]HOST[:PORT] or a host name such as a tailnet
+                name (default: $REX_SERVER, else the local server)
   -H LABEL      work on the host LABEL from your home's host list
                 (rex hosts), as in trex -H studio -t work
   --own MODE    how to claim panes: take (default) or request

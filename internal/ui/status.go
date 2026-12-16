@@ -543,6 +543,9 @@ func (a *App) statusRight() []segment {
 }
 
 func (a *App) serverName() string {
+	if h := a.api.Server.SSH.Host; h != "" {
+		return h
+	}
 	s := strings.TrimPrefix(strings.TrimPrefix(a.api.Server.BaseURL, "wss://"), "ws://")
 	if i := strings.IndexAny(s, ":/"); i > 0 {
 		s = s[:i]

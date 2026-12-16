@@ -33,7 +33,10 @@ TRex follows your hosts, the other Rex servers you know by label (`rex
 hosts`). It reads them from your home server (`rex home`; this machine
 unless you chose another) and keeps up as hosts are added or removed. It
 connects to each by trying its endpoints in order: Unix sockets, `host:port`,
-or a name such as a tailnet name, tried as `https://NAME`, then port 7297.
+`ssh://[USER@]HOST[:PORT]`, or a name such as a tailnet name, tried as
+`https://NAME`, then port 7297. For an `ssh://` host TRex runs `ssh` with
+your ssh config and keys (no password prompts, since it owns the terminal)
+and talks to the server through `rex __internal dial-stdio` on the host.
 A host with the local server's own `host_id` is left out.
 
 Keys are tmux's defaults (`ctrl+b ?` lists them). They are TRex's default
