@@ -52,6 +52,10 @@ func (a *App) frame() (*screen.Grid, screen.Cursor) {
 			sw.draw(a, g, area)
 			cur = screen.Cursor{Visible: true, X: sw.cursorX, Y: sw.cursorY, Shape: 6}
 		}
+		if pl, ok := a.overlay.(*palette); ok {
+			pl.draw(a, g, area)
+			cur = screen.Cursor{Visible: true, X: pl.cursorX, Y: pl.cursorY, Shape: 6}
+		}
 	}
 	if win == nil {
 		msg := "No windows. Press " + "ctrl+b c" + " to make one."

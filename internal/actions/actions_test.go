@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"strings"
 	"testing"
 
 	"trex/internal/input"
@@ -60,5 +61,41 @@ func TestMode(t *testing.T) {
 	res, _, _, _ = km.Lookup("resize", nil, key(t, "\x02"))
 	if res != Partial {
 		t.Fatalf("ctrl+b in resize: %v", res)
+	}
+}
+
+func TestPaletteKey(t *testing.T) {
+	km := Fallback()
+	res, bd, _, _ := km.Lookup("", []string{"ctrl+b"}, key(t, " "))
+	if res != Run || bd.Action != "client.palette" {
+		t.Fatalf("space: %v %+v", res, bd)
+	}
+}
+
+func TestKeyFor(t *testing.T) {
+	km := Fallback()
+	if b := km.KeyFor("pane.close"); b == nil || strings.Join(b.Keys, " ") != "ctrl+b x" {
+		t.Fatalf("pane.close: %+v", b)
+	}
+	// A binding outside modes wins over one in a mode.
+	if b := km.KeyFor("pane.resize"); b == nil || b.Mode != "" {
+		t.Fatalf("pane.resize: %+v", b)
+	}
+	if b := km.KeyFor("client.mode.exit"); b == nil || b.Mode != "resize" {
+		t.Fatalf("client.mode.exit: %+v", b)
+	}
+	if b := km.KeyFor("pane.float"); b != nil {
+		t.Fatalf("pane.float is unbound: %+v", b)
+	}
+}
+
+func TestNeedsArgs(t *testing.T) {
+	for name, want := range map[string]bool{
+		"pane.split": false, "pane.focus": true, "window.select": true,
+		"client.mode.enter": true, "client.palette": false,
+	} {
+		if got := Find(name).NeedsArgs(); got != want {
+			t.Errorf("%s: got %v want %v", name, got, want)
+		}
 	}
 }

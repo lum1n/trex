@@ -105,6 +105,8 @@ var All = []Action{
 	{Name: "session.previous", Title: "Previous Session", Category: "Session", Command: "switch-client -p"},
 	{Name: "client.detach", Title: "Detach", Category: "Client", Command: "detach-client"},
 	{Name: "client.command_prompt", Title: "Command Prompt", Category: "Client", Command: "command-prompt"},
+	{Name: "client.palette", Title: "Command Palette", Category: "Client", Command: "command-palette",
+		Description: "Find an action by name and run it."},
 	{Name: "client.copy_mode", Title: "Copy Mode", Category: "Client", Command: "copy-mode"},
 	{Name: "client.paste", Title: "Paste Buffer", Category: "Client", Command: "paste-buffer"},
 	{Name: "client.list_keys", Title: "List Keys", Category: "Client", Command: "list-keys"},
@@ -120,6 +122,17 @@ func init() {
 	for i := range All {
 		All[i].Kind = "client"
 	}
+}
+
+// NeedsArgs reports whether the action has arguments it can't run without.
+func (a *Action) NeedsArgs() bool {
+	switch r := a.Args["required"].(type) {
+	case []string:
+		return len(r) > 0
+	case []any:
+		return len(r) > 0
+	}
+	return false
 }
 
 // Find returns the action named name.
@@ -204,6 +217,7 @@ func Defaults() []Binding {
 		b(p+"shift+0", "session.next"),
 		b(p+"d", "client.detach"),
 		b(p+"shift+;", "client.command_prompt"),
+		b(p+"space", "client.palette"),
 		b(p+"[", "client.copy_mode"),
 		b(p+"pageup", "client.copy_mode"),
 		b(p+"]", "client.paste"),
@@ -283,6 +297,7 @@ type Keymap struct {
 	raw      []Binding // as the server spelled them, same order
 	modes    map[string]Mode
 	server   map[string]bool
+	actions  []ServerAction // as the server listed them
 }
 
 // NewKeymap builds a keymap from a client.keymap result.
@@ -303,6 +318,7 @@ func NewKeymap(r *KeymapResult) *Keymap {
 	for _, a := range r.Actions {
 		k.server[a.Name] = true
 	}
+	k.actions = r.Actions
 	return k
 }
 
@@ -315,6 +331,36 @@ func Fallback() *Keymap {
 
 // Bindings lists the bindings as the server spelled them.
 func (k *Keymap) Bindings() []Binding { return k.raw }
+
+// ServerActions lists the actions the server offers, as it listed them.
+func (k *Keymap) ServerActions() []ServerAction { return k.actions }
+
+// KeyFor is the binding that runs an action, as the server spelled it:
+// one outside modes before one in a mode, and one without arguments before
+// one with. It is nil when no key runs the action.
+func (k *Keymap) KeyFor(name string) *Binding {
+	var best *Binding
+	rank := func(b *Binding) int {
+		r := 0
+		if b.Mode != "" {
+			r += 2
+		}
+		if len(b.Args) > 0 && string(b.Args) != "null" && string(b.Args) != "{}" {
+			r++
+		}
+		return r
+	}
+	for i := range k.raw {
+		b := &k.raw[i]
+		if b.Action != name {
+			continue
+		}
+		if best == nil || rank(b) < rank(best) {
+			best = b
+		}
+	}
+	return best
+}
 
 // HasMode reports whether the keymap has a mode.
 func (k *Keymap) HasMode(name string) bool { _, ok := k.modes[name]; return ok }

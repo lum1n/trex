@@ -320,6 +320,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.leave(fmt.Sprintf("[detached (from session %s)]", a.view.Label))
 	case "client.command_prompt":
 		a.openPrompt(":", "", a.runCommand)
+	case "client.palette":
+		a.openPalette()
 	case "client.copy_mode":
 		a.enterCopy()
 		if k.Name == "pageup" && a.copy != nil {

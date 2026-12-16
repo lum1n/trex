@@ -49,6 +49,12 @@ shell started there. `C-b w` opens it on the
 current session's next window. Windows without a label of their own are
 named `DIR - PROGRAM` after their focused pane, such as `trex - nvim`.
 
+`C-b space` opens the command palette: every TRex action and every action
+the server offers (from `init.lua` or a block), with its category and the
+key bound to it, under the same fuzzy filter. ↵ runs the selected action;
+one that needs arguments, such as Select Window, opens the command prompt
+with its command typed for you to finish.
+
 The status line shows the session and windows as pills, and badges from
 what Rex knows about each pane: a spinner (with a percentage) while a program
 reports it is working (OSC 7501, or an OSC 9;4 progress bar), ● when it is
