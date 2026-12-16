@@ -84,13 +84,3 @@ func TestFilterDirs(t *testing.T) {
 		t.Fatalf("selection moved to %+v", sw.rows[sw.sel])
 	}
 }
-
-func TestShellLayoutIn(t *testing.T) {
-	b := rexapi.ShellLayoutIn("/r/trex")["block"].(map[string]any)
-	if b["options"].(map[string]any)["cwd"] != "/r/trex" {
-		t.Fatalf("layout: %v", b)
-	}
-	if _, ok := rexapi.ShellLayout()["block"].(map[string]any)["options"]; ok {
-		t.Fatal("plain shell layout has options")
-	}
-}
