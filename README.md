@@ -119,6 +119,14 @@ or else a new shell, in the same directory. TRex asks first if Rex doesn't
 trust the command. `x` closes the pane. `:respawn-pane -k` also replaces a
 pane whose program still runs.
 
+`C-b e` (action `pane.edit_scrollback`, `:edit-scrollback`) opens the
+focused pane's screen and scrollback as plain text in `$VISUAL` or
+`$EDITOR`, in a floating pane over the window: trailing spaces trimmed and
+wrapped lines joined, so each line is one the program wrote. The text goes
+to a temp file that is deleted when the editor exits, and the pane closes
+with it. It needs a server on this machine, since the editor opens a file
+TRex writes.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.

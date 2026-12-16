@@ -310,7 +310,7 @@ func (d *displayPanes) drawOver(a *App, g *screen.Grid, lw *layout.Window) {
 // commandNames lists the names the command prompt accepts.
 func commandNames() []string {
 	return []string{
-		"break-pane", "display-popup", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-prompt", "copy-mode",
+		"break-pane", "display-popup", "edit-scrollback", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-prompt", "copy-mode",
 		"detach-client", "display-message", "display-panes", "kill-pane", "kill-server", "kill-session",
 		"kill-window", "last-pane", "last-window", "list-keys", "new-session", "new-window",
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
@@ -444,6 +444,8 @@ func (a *App) runOne(line string) {
 		run("pane.float", nil)
 	case "display-popup", "popup":
 		run("pane.popup", nil)
+	case "edit-scrollback":
+		run("pane.edit_scrollback", nil)
 	case "respawn-pane":
 		run("pane.respawn", map[string]any{"kill": has("k")})
 	case "join-pane", "move-pane":
