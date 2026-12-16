@@ -280,6 +280,20 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 			return
 		}
 		do()
+	case "window.move":
+		if win == nil {
+			return
+		}
+		i := a.windowIndex(win.WindowID)
+		n := len(a.view.Windows)
+		switch args.str("direction") {
+		case "left":
+			a.moveWindow(win.WindowID, (i-1+n)%n)
+		case "right":
+			a.moveWindow(win.WindowID, (i+1)%n)
+		default:
+			a.showErrorText("window.move: direction is left or right")
+		}
 	case "window.rename":
 		if win == nil {
 			return

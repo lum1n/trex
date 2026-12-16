@@ -101,6 +101,8 @@ type App struct {
 	quit        chan error
 	lay         string
 	targets     []target
+	winSlots    []winSlot // windows the tabs strip or rail drew, for dragging
+	tabDrag     *tabDrag
 	toasts      []*toast
 	lastCursor  screen.Cursor
 	prefixAt    time.Time

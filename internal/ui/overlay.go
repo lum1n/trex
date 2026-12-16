@@ -332,7 +332,7 @@ var commandAliases = map[string]string{
 	"swapp": "swap-pane", "respawnp": "respawn-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
 	"display": "display-message", "send": "send-keys", "setb": "set-buffer", "setw": "set-window-option",
-	"set-option": "set",
+	"set-option": "set", "movew": "move-window", "swapw": "swap-window",
 }
 
 // runCommand runs a tmux-style command line.
@@ -489,6 +489,8 @@ func (a *App) runOne(line string) {
 			}
 			a.showErrorText("can't find window: " + t)
 		}
+	case "move-window", "swap-window":
+		a.moveWindowCommand(cmd, flags["t"], arg, dirFlag())
 	case "next-window":
 		run("window.next", nil)
 	case "previous-window":

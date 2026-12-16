@@ -114,6 +114,7 @@ func (a *App) clickChrome(x, y int) bool {
 // share. It returns a cursor when a prompt has it.
 func (a *App) drawChrome(g *screen.Grid, lw *layout.Window, win *rexapi.Window) (screen.Cursor, bool) {
 	a.targets = a.targets[:0]
+	a.winSlots = a.winSlots[:0]
 	if a.lay == "classic" {
 		c, ok := a.drawStatus(g)
 		for _, it := range lastStatus {
@@ -336,6 +337,9 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 				bst = styleMutedFill
 				g.Fill(x, y, width, 1, screen.Cell{Width: 1, Style: bst})
 			}
+			if a.dropTarget(w.WindowID) {
+				st = dropStyle(st)
+			}
 			x = g.Text(x, y, maxX, text, st)
 			for _, b := range badges {
 				x = g.Text(x, y, maxX, " ", bst)
@@ -350,6 +354,7 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 			a.click(layout.Rect{X: x0, Y: y, W: x - x0, H: 1}, func() {
 				a.call("session.focus_window", a.sess("window_id", id), nil)
 			})
+			a.winSlots = append(a.winSlots, winSlot{layout.Rect{X: x0, Y: y, W: x - x0, H: 1}, id})
 			if i < len(a.view.Windows)-1 {
 				x = g.Text(x, y, maxX, "│", styleFrame)
 			}
@@ -403,6 +408,9 @@ func (a *App) drawRail(g *screen.Grid, win *rexapi.Window) {
 			st = screen.Style{Attrs: screen.Bold}
 			g.Text(0, y, 1, "▌", stAccent)
 		}
+		if a.dropTarget(wn.WindowID) {
+			st = dropStyle(st)
+		}
 		badges := a.windowBadges(wn, active)
 		bw := 0
 		for _, b := range badges {
@@ -417,6 +425,7 @@ func (a *App) drawRail(g *screen.Grid, win *rexapi.Window) {
 		a.click(layout.Rect{X: 0, Y: y, W: w - 1, H: 1}, func() {
 			a.call("session.focus_window", a.sess("window_id", id), nil)
 		})
+		a.winSlots = append(a.winSlots, winSlot{layout.Rect{X: 0, Y: y, W: w - 1, H: 1}, id})
 		y++
 		if !active {
 			continue

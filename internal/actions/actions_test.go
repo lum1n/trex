@@ -111,3 +111,13 @@ func TestNeedsArgs(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowMoveKeys(t *testing.T) {
+	km := Fallback()
+	for k, dir := range map[string]string{"<": "left", ">": "right"} {
+		res, bd, _, _ := km.Lookup("", []string{"ctrl+b"}, key(t, k))
+		if res != Run || bd.Action != "window.move" || string(bd.Args) != `{"direction":"`+dir+`"}` {
+			t.Fatalf("%s: %v %+v", k, res, bd)
+		}
+	}
+}

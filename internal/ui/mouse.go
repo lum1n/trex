@@ -18,6 +18,10 @@ func (a *App) handleMouse(m input.Mouse) {
 	if lw == nil || a.overlay != nil && a.overlay.fullscreen() {
 		return
 	}
+	// A window dragged to a new place in the tabs strip or the rail.
+	if a.drag == nil && a.dragWindow(m) {
+		return
+	}
 	// The layout's chrome: tabs, rail, titles, toasts, the island.
 	if m.Action == input.Press && m.Button == 0 && m.Wheel == 0 && a.drag == nil {
 		if a.clickChrome(m.X, m.Y) {
