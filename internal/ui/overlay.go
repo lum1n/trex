@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"trex/internal/actions"
 	"trex/internal/input"
 	"trex/internal/layout"
 	"trex/internal/screen"
@@ -313,13 +314,13 @@ func (d *displayPanes) drawOver(a *App, g *screen.Grid, lw *layout.Window) {
 // commandNames lists the names the command prompt accepts.
 func commandNames() []string {
 	return []string{
-		"break-pane", "display-popup", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-prompt", "copy-mode",
+		"break-pane", "display-popup", "edit-scrollback", "float-pane", "join-pane", "move-pane", "choose-session", "choose-tree", "choose-window", "command-palette", "command-prompt", "copy-mode",
 		"detach-client", "display-message", "display-panes", "kill-pane", "kill-server", "kill-session",
 		"kill-window", "last-pane", "last-window", "list-keys", "new-session", "new-window",
 		"next-window", "paste-buffer", "previous-window", "refresh-client", "rename-session",
 		"rename-window", "resize-pane", "select-layout", "select-pane", "select-window",
 		"send-keys", "send-prefix", "set-buffer", "split-window", "swap-pane", "switch-client",
-		"undo-close", "zoom", "layout", "next-attention", "search-all",
+		"undo-close", "zoom", "layout", "next-attention", "sync", "set-window-option", "hints", "search-all",
 	}
 }
 
@@ -328,9 +329,10 @@ var commandAliases = map[string]string{
 	"selectp": "select-pane", "selectw": "select-window", "resizep": "resize-pane",
 	"renamew": "rename-window", "rename": "rename-session", "detach": "detach-client",
 	"next": "next-window", "prev": "previous-window", "last": "last-window", "lastp": "last-pane",
-	"swapp": "swap-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
+	"swapp": "swap-pane", "respawnp": "respawn-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
-	"display": "display-message", "send": "send-keys", "setb": "set-buffer",
+	"display": "display-message", "send": "send-keys", "setb": "set-buffer", "setw": "set-window-option",
+	"set-option": "set",
 }
 
 // runCommand runs a tmux-style command line.
@@ -446,6 +448,10 @@ func (a *App) runOne(line string) {
 		run("pane.float", nil)
 	case "display-popup", "popup":
 		run("pane.popup", nil)
+	case "edit-scrollback":
+		run("pane.edit_scrollback", nil)
+	case "respawn-pane":
+		run("pane.respawn", map[string]any{"kill": has("k")})
 	case "join-pane", "move-pane":
 		t := strings.TrimPrefix(flags["t"], ":")
 		i, err := strconv.Atoi(t)
@@ -526,10 +532,21 @@ func (a *App) runOne(line string) {
 		run("client.detach", nil)
 	case "copy-mode":
 		run("client.copy_mode", nil)
+	case "hints":
+		run("client.hints", nil)
 	case "paste-buffer":
 		run("client.paste", nil)
 	case "set-buffer":
 		a.paste = arg
+	case "set":
+		var name, value string
+		if len(rest) > 0 {
+			name = rest[0]
+		}
+		if len(rest) > 1 {
+			value = rest[1]
+		}
+		a.setOption(name, value)
 	case "list-keys":
 		run("client.list_keys", nil)
 	case "display-panes":
@@ -546,6 +563,14 @@ func (a *App) runOne(line string) {
 		run("client.refresh", nil)
 	case "next-attention":
 		run("pane.next_attention", nil)
+	case "sync", "synchronize-panes":
+		a.runSync(arg)
+	case "set-window-option":
+		if len(rest) == 0 || rest[0] != "synchronize-panes" {
+			a.showErrorText("set-window-option: only synchronize-panes is supported")
+			return
+		}
+		a.runSync(strings.Join(rest[1:], " "))
 	case "layout":
 		var args map[string]any
 		if arg != "" {
@@ -565,17 +590,24 @@ func (a *App) runOne(line string) {
 		run("client.search_all", args)
 	case "command-prompt":
 		run("client.command_prompt", nil)
+	case "command-palette":
+		run("client.palette", nil)
 	case "kill-server":
 		a.showMessage("kill-server: stop the Rex server with `rex server stop`")
 	case "select-layout":
 		a.showMessage("select-layout: Rex keeps the layout; resize or swap panes instead")
 	default:
-		// A Rex action: from the config file or a block, such as
-		// com.superlogical.terminal.clear.
+		// An action by name with JSON args: one of TRex's own, such as
+		// client.mode.enter {"name":"resize"}, or a Rex action from the
+		// config file or a block, such as com.superlogical.terminal.clear.
 		if a.km.Available(cmd) {
 			var raw json.RawMessage
 			if arg != "" && json.Valid([]byte(arg)) {
 				raw = json.RawMessage(arg)
+			}
+			if actions.Find(cmd) != nil {
+				a.run(cmd, raw, input.Key{})
+				return
 			}
 			a.serverAction(cmd, raw)
 			return

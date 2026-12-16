@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"testing"
+	"trex/internal/actions"
 	"trex/internal/rexapi"
 )
 
@@ -63,6 +64,23 @@ func TestProcLabel(t *testing.T) {
 	}
 }
 
+func TestRowLine(t *testing.T) {
+	// "日" is two columns wide: RowText gives its tail as a 0 rune.
+	line, cols := rowLine([]rune{'日', 0, ' ', 'a', '.', 'g', 'o'})
+	if line != "日 a.go" {
+		t.Fatalf("line %q", line)
+	}
+	want := []int{0, 2, 3, 4, 5, 6, 7}
+	if len(cols) != len(want) {
+		t.Fatalf("cols %v", cols)
+	}
+	for i := range want {
+		if cols[i] != want[i] {
+			t.Fatalf("cols %v, want %v", cols, want)
+		}
+	}
+}
+
 func TestWindowName(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	a := &App{blocks: map[string]*blockInfo{}, procNames: map[string]string{}}
@@ -83,6 +101,40 @@ func TestWindowName(t *testing.T) {
 	w.Label = "editor" // a label someone chose wins
 	if got := a.windowName(w); got != "editor" {
 		t.Fatalf("label: got %q", got)
+	}
+}
+
+func TestPalette(t *testing.T) {
+	r := &actions.KeymapResult{Bindings: actions.Defaults(),
+		Actions: []actions.ServerAction{{Name: "com.example.clear", Kind: "lua", Title: "Clear Screen"}}}
+	p := &palette{items: paletteItems(actions.NewKeymap(r))}
+	var split, clear *palItem
+	for i := range p.items {
+		switch p.items[i].name {
+		case "pane.split":
+			split = &p.items[i]
+		case "com.example.clear":
+			clear = &p.items[i]
+		case "client.palette":
+			t.Fatal("the palette lists itself")
+		}
+	}
+	if split == nil || split.key != "^b %" || split.category != "Pane" {
+		t.Fatalf("split: %+v", split)
+	}
+	if clear == nil || clear.category != "Lua" || clear.title != "Clear Screen" {
+		t.Fatalf("server action: %+v", clear)
+	}
+	p.query = []rune("clrscr")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != clear {
+		t.Fatalf("clrscr: %+v", p.rows)
+	}
+	// The command name finds an action too.
+	p.query = []rune("split-window")
+	p.filter()
+	if len(p.rows) == 0 || p.rows[0].it != split {
+		t.Fatalf("split-window: %+v", p.rows)
 	}
 }
 
