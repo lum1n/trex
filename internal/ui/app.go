@@ -106,6 +106,9 @@ type App struct {
 	reconnecting int             // attempt number while the connection is down, else 0
 	respawning   map[string]bool // exited block -> its replacement is under way
 	dim          bool            // draw panes without focus faint
+	jump         *searchJump     // a search hit to show once its pane is ready
+
+	searchAllSessions bool // search-all last searched every session
 }
 
 // New makes an app on a connected client.
@@ -277,6 +280,7 @@ func (a *App) drawMaybe() {
 	}
 	a.needDraw = false
 	a.lastDraw = time.Now()
+	a.tryJump()
 	a.render()
 	// Keep spinners turning.
 	if a.spinTimer == nil && a.spinning() {

@@ -39,6 +39,10 @@ func TestSequence(t *testing.T) {
 	if res != Run || bd.Action != "pane.popup" {
 		t.Fatalf("`: %v %+v", res, bd)
 	}
+	res, bd, _, _ = km.Lookup("", []string{m}, key(t, "/"))
+	if res != Run || bd.Action != "client.search_all" {
+		t.Fatalf("/: %v %+v", res, bd)
+	}
 	res, bd, _, _ = km.Lookup("", []string{m}, key(t, "e"))
 	if res != Run || bd.Action != "pane.edit_scrollback" {
 		t.Fatalf("e: %v %+v", res, bd)

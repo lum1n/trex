@@ -145,6 +145,15 @@ to a temp file that is deleted when the editor exits, and the pane closes
 with it. It needs a server on this machine, since the editor opens a file
 TRex writes.
 
+`C-b /` (action `client.search_all`, `:search-all [-a] [QUERY]`) searches
+the screen and scrollback of every pane in the session. Type a query; Tab
+switches between this session and all sessions (`scope=all`, or `-a`), and
+TRex remembers which you used last. The query ignores case unless it has a
+capital letter. Hits are listed as `session › window › pane: line`. Enter
+goes to that pane and opens copy mode at the line with the match selected,
+so `y` copies it and `n`/`N` find the next match. In the list, Tab searches
+again in the other scope and `/` starts a new search.
+
 TRex answers `rex.ui.input` and `rex.ui.pick` questions from `init.lua`
 actions, and gives each pane the outer terminal's colors, so programs that
 ask for the background color get the real one.

@@ -331,6 +331,15 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.enterHints()
 	case "client.paste":
 		a.pasteText(a.paste)
+	case "client.search_all":
+		all := a.searchAllSessions
+		switch args.str("scope") {
+		case "all":
+			all = true
+		case "session":
+			all = false
+		}
+		a.openSearchAll(args.str("query"), all)
 	case "client.list_keys":
 		a.overlay = newKeyList(a)
 	case "client.undo_close":
