@@ -156,9 +156,15 @@ func (a *App) replaceBlock(old string, opts map[string]any) {
 			win = &a.view.Windows[i]
 		}
 	}
-	if win == nil {
+	if win == nil || a.respawning[old] {
+		// Already being replaced, such as when r repeats before Rex
+		// answers: a second split would leave an extra shell.
 		return
 	}
+	if a.respawning == nil {
+		a.respawning = map[string]bool{}
+	}
+	a.respawning[old] = true
 	block := map[string]any{"flavor": "com.superlogical.terminal.shell", "options": opts}
 	if b := win.Block(old); b.Label != "" {
 		block["label"] = b.Label
@@ -169,6 +175,7 @@ func (a *App) replaceBlock(old string, opts map[string]any) {
 		"layout", map[string]any{"block": block}, "focus", focus && win.WindowID == a.view.ActiveWindowID)
 	a.call("session.new_split", p, func(raw json.RawMessage, err error) {
 		if err != nil {
+			delete(a.respawning, old)
 			a.showError("respawn-pane", err)
 			return
 		}
@@ -177,6 +184,7 @@ func (a *App) replaceBlock(old string, opts map[string]any) {
 		}
 		json.Unmarshal(raw, &r)
 		if len(r.BlockIDs) != 1 {
+			delete(a.respawning, old)
 			return
 		}
 		a.call("block.close", a.sess("block_id", old), nil)

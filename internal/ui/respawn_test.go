@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
+	"time"
 
 	"trex/internal/actions"
 	"trex/internal/rexapi"
@@ -51,6 +52,22 @@ func TestRespawnAction(t *testing.T) {
 	a := actions.Find("pane.respawn")
 	if a == nil || a.Command != "respawn-pane" {
 		t.Fatalf("pane.respawn: %+v", a)
+	}
+}
+
+// A repeated r before Rex answers must not split the pane twice, which
+// would leave an extra shell beside the respawned one.
+func TestReplaceBlockOnce(t *testing.T) {
+	a := &App{api: &rexapi.Client{}, calls: make(chan func(), 8), sessionID: "s",
+		view: &rexapi.View{ActiveWindowID: "w", Windows: []rexapi.Window{{WindowID: "w", FocusedBlockID: "b",
+			Layers: []rexapi.Layer{{Kind: "tiled", Blocks: []rexapi.Block{{BlockID: "b"}}}}}}}}
+	a.replaceBlock("b", map[string]any{})
+	a.replaceBlock("b", map[string]any{})
+	<-a.calls // the first split's answer
+	select {
+	case <-a.calls:
+		t.Fatal("split twice")
+	case <-time.After(100 * time.Millisecond):
 	}
 }
 

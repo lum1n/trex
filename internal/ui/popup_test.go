@@ -49,6 +49,26 @@ func TestPopupStep(t *testing.T) {
 	}
 }
 
+// With no tiled pane to float it from, toggling must not make a shell it
+// can't place: Rex would keep it outside any window.
+func TestPopupAnchor(t *testing.T) {
+	v := popupView("window:1", "block:a", "", "logs")
+	v.Windows[0].Layers[0].Layout = &rexapi.Node{BlockID: "block:a"}
+	if got := popupAnchor(&v.Windows[0], ""); got != "block:a" {
+		t.Fatalf("tiled pane: got %q", got)
+	}
+	if got := popupAnchor(&v.Windows[0], "block:a"); got != "" {
+		t.Fatalf("only the popup itself: got %q", got)
+	}
+	v.Windows[0].Layers = v.Windows[0].Layers[1:]
+	if got := popupAnchor(&v.Windows[0], ""); got != "" {
+		t.Fatalf("floating only: got %q", got)
+	}
+	if got := popupAnchor(nil, ""); got != "" {
+		t.Fatalf("no window: got %q", got)
+	}
+}
+
 func TestPopupStepNoView(t *testing.T) {
 	if op, block, layer := popupStep(nil, "block:p"); op != popupCreate || block != "" || layer != "" {
 		t.Fatalf("nil view: %v %q %q", op, block, layer)
