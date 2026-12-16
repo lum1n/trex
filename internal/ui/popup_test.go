@@ -48,3 +48,31 @@ func TestPopupStep(t *testing.T) {
 		t.Errorf("tiled block taken for the popup: %v", op)
 	}
 }
+
+func TestPopupStepNoView(t *testing.T) {
+	if op, block, layer := popupStep(nil, "block:p"); op != popupCreate || block != "" || layer != "" {
+		t.Fatalf("nil view: %v %q %q", op, block, layer)
+	}
+}
+
+func TestPopupCwd(t *testing.T) {
+	a := &App{hostID: "h1", blocks: map[string]*blockInfo{"block:a": {cwd: "/srv/proj"}}}
+	a.view = popupView("window:1", "block:a", "", "logs")
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h1"
+	if got := a.popupCwd(); got != "/srv/proj" {
+		t.Fatalf("got %q", got)
+	}
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h2"
+	if got := a.popupCwd(); got != "" {
+		t.Fatalf("other host: got %q", got)
+	}
+	a.blocks["block:a"].cwd = ""
+	a.view.Windows[0].Layers[0].Blocks[0].HostID = "h1"
+	if got := a.popupCwd(); got != "" {
+		t.Fatalf("unknown cwd: got %q", got)
+	}
+	a.view = popupView("window:2", "block:b", "", "logs")
+	if got := a.popupCwd(); got != "" {
+		t.Fatalf("pane without info: got %q", got)
+	}
+}
