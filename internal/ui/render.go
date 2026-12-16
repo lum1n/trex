@@ -75,6 +75,9 @@ func (a *App) drawPane(g *screen.Grid, lp *layout.Pane) screen.Cursor {
 		return screen.Cursor{}
 	}
 	c := p.Draw(g, r.X, r.Y, r.W, r.H)
+	if a.dimPane(lp.BlockID, a.focusedBlock()) {
+		dimRect(g, r)
+	}
 	// The focus layout says it in the pane's top border; elsewhere, and
 	// for floating panes, it goes over the pane's bottom line.
 	if exited != nil && (a.lay != "focus" || lp.Floating) {

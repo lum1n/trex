@@ -101,6 +101,7 @@ type App struct {
 	themeTimer  *time.Timer
 	popups      map[string]string // session -> its popup shell's block
 	respawning  map[string]bool   // exited block -> its replacement is under way
+	dim         bool              // draw panes without focus faint
 }
 
 // New makes an app on a connected client.
@@ -118,6 +119,7 @@ func New(api *rexapi.Client, opts Options) *App {
 	}
 	return &App{
 		lay:         lay,
+		dim:         initialDim(),
 		api:         api,
 		opts:        opts,
 		panes:       map[string]*pane.Pane{},

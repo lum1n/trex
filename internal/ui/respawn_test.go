@@ -70,3 +70,48 @@ func TestReplaceBlockOnce(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+func TestChosenRecordSkipsEmptyAndBad(t *testing.T) {
+	// A chosen record without a command can't be rerun; the next is used.
+	raw := json.RawMessage(`{"records":[
+		{"program":"x","chosen":true,"command":[]},
+		{"program":"y","chosen":true,"command":["y"]}]}`)
+	if rec := chosenRecord(raw); rec == nil || rec.Program != "y" {
+		t.Fatalf("got %+v", rec)
+	}
+	if rec := chosenRecord(json.RawMessage(`{"records":[{"program":"x","command":["x"]}]}`)); rec != nil {
+		t.Fatalf("none chosen: %+v", rec)
+	}
+	for _, raw := range []string{``, `null`, `not json`} {
+		if rec := chosenRecord(json.RawMessage(raw)); rec != nil {
+			t.Fatalf("%q: %+v", raw, rec)
+		}
+	}
+}
+
+func TestPaneCwd(t *testing.T) {
+	a := &App{hostID: "h1", blocks: map[string]*blockInfo{"b": {cwd: "/srv/proj"}}}
+	a.view = &rexapi.View{Windows: []rexapi.Window{
+		{WindowID: "w1", Layers: []rexapi.Layer{{Blocks: []rexapi.Block{{BlockID: "a", HostID: "h1"}}}}},
+		{WindowID: "w2", Layers: []rexapi.Layer{{Blocks: []rexapi.Block{{BlockID: "b", HostID: "h1"}}}}},
+	}}
+	// Not only the focused pane: any pane, in any window.
+	if got := a.paneCwd("b"); got != "/srv/proj" {
+		t.Fatalf("got %q", got)
+	}
+	if got := a.paneCwd("a"); got != "" {
+		t.Fatalf("no info: got %q", got)
+	}
+	if got := a.paneCwd("gone"); got != "" {
+		t.Fatalf("gone: got %q", got)
+	}
+	a.view.Windows[1].Layers[0].Blocks[0].HostID = "h2"
+	if got := a.paneCwd("b"); got != "" {
+		t.Fatalf("other host: got %q", got)
+	}
+	a.view.Windows[1].Layers[0].Blocks[0].HostID = "h1"
+	a.hostID = ""
+	if got := a.paneCwd("b"); got != "" {
+		t.Fatalf("server host unknown: got %q", got)
+	}
+}
