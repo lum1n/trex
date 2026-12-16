@@ -100,6 +100,7 @@ type App struct {
 	themeSent   map[string]bool
 	themeTimer  *time.Timer
 	popups      map[string]string // session -> its popup shell's block
+	respawning  map[string]bool   // exited block -> its replacement is under way
 }
 
 // New makes an app on a connected client.

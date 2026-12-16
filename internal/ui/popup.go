@@ -81,6 +81,12 @@ func (a *App) togglePopup() {
 	case popupMove:
 		a.placePopup(block)
 	case popupCreate:
+		if popupAnchor(a.activeWindow(), "") == "" {
+			// Rex makes the shell outside any window; without a pane to
+			// float it from, it would stay there, hidden and running.
+			a.showErrorText(popupNoAnchor)
+			return
+		}
 		opts := map[string]any{}
 		if cwd := a.popupCwd(); cwd != "" {
 			opts["cwd"] = cwd
@@ -114,21 +120,9 @@ func (a *App) togglePopup() {
 // layout, so it goes beside a tiled pane first and floats from there; the
 // calls run in order, so the split never reaches the screen on its own.
 func (a *App) placePopup(block string) {
-	anchor := ""
-	if w := a.activeWindow(); w != nil {
-		for _, l := range w.Layers {
-			if l.Kind == "tiled" {
-				l.Layout.Leaves(func(n *rexapi.Node) {
-					if anchor == "" && n.BlockID != block {
-						anchor = n.BlockID
-					}
-				})
-				break
-			}
-		}
-	}
+	anchor := popupAnchor(a.activeWindow(), block)
 	if anchor == "" {
-		a.showErrorText("popup: the window has no tiled pane to open it over")
+		a.showErrorText(popupNoAnchor)
 		return
 	}
 	fail := func(_ json.RawMessage, err error) {
@@ -139,6 +133,28 @@ func (a *App) placePopup(block string) {
 	a.call("session.move_block", a.sess("block_id", block, "anchor_block_id", anchor), fail)
 	a.call("session.float_block", a.sess("block_id", block, "bounds", popupBounds), fail)
 	a.call("session.focus_block", a.sess("block_id", block), fail)
+}
+
+const popupNoAnchor = "popup: the window has no tiled pane to open it over"
+
+// popupAnchor is a tiled pane of w, other than block, for the popup to
+// float from, or "".
+func popupAnchor(w *rexapi.Window, block string) string {
+	anchor := ""
+	if w == nil {
+		return ""
+	}
+	for _, l := range w.Layers {
+		if l.Kind == "tiled" {
+			l.Layout.Leaves(func(n *rexapi.Node) {
+				if anchor == "" && n.BlockID != block {
+					anchor = n.BlockID
+				}
+			})
+			break
+		}
+	}
+	return anchor
 }
 
 // popupCwd is the focused pane's directory, if it runs on the server's own
