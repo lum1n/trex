@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,15 +42,17 @@ func ParseServer(s string) (Server, error) {
 		s = os.Getenv("REX_SERVER")
 	}
 	if s == "" {
-		dir := os.Getenv("XDG_RUNTIME_DIR")
-		if dir == "" {
-			dir = filepath.Join("/run/user", strconv.Itoa(os.Getuid()))
-		}
-		return Server{Socket: filepath.Join(dir, "rex", "server.sock")}, nil
+		return Server{Socket: defaultSocket()}, nil
 	}
 	switch {
 	case strings.HasPrefix(s, "unix://"):
-		return Server{Socket: strings.TrimPrefix(s, "unix://")}, nil
+		// Rex writes unix:// addresses as URLs, so a space in the path
+		// (macOS's "Application Support") arrives as %20.
+		p := strings.TrimPrefix(s, "unix://")
+		if dec, err := url.PathUnescape(p); err == nil {
+			p = dec
+		}
+		return Server{Socket: p}, nil
 	case strings.HasPrefix(s, "/"):
 		return Server{Socket: s}, nil
 	case strings.HasPrefix(s, "ws://"), strings.HasPrefix(s, "wss://"):
@@ -63,6 +66,21 @@ func ParseServer(s string) (Server, error) {
 		return Server{BaseURL: "ws://" + s}, nil
 	}
 	return Server{}, fmt.Errorf("can't read server address %q: give a socket path, unix://PATH, or host:port", s)
+}
+
+// defaultSocket is where this machine's Rex server listens: under
+// $XDG_RUNTIME_DIR, else ~/Library/Application Support on macOS, else
+// /run/user/UID.
+func defaultSocket() string {
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		return filepath.Join(dir, "rex", "server.sock")
+	}
+	if runtime.GOOS == "darwin" {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, "Library", "Application Support", "rex", "server.sock")
+		}
+	}
+	return filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "rex", "server.sock")
 }
 
 // Dial opens a WebSocket at path (such as /api/control) with one subprotocol.

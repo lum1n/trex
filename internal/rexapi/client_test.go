@@ -90,6 +90,7 @@ func TestParseServer(t *testing.T) {
 	for in, want := range map[string]Server{
 		"unix:///tmp/x.sock": {Socket: "/tmp/x.sock"},
 		"/tmp/y.sock":        {Socket: "/tmp/y.sock"},
+		"unix:///Users/me/Library/Application%20Support/rex/server.sock": {Socket: "/Users/me/Library/Application Support/rex/server.sock"},
 		"host:7000":          {BaseURL: "ws://host:7000"},
 		"https://rex.ts.net": {BaseURL: "wss://rex.ts.net"},
 	} {
