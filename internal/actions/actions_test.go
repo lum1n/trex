@@ -64,6 +64,14 @@ func TestMode(t *testing.T) {
 	}
 }
 
+func TestHintsBinding(t *testing.T) {
+	km := Fallback()
+	res, bd, _, _ := km.Lookup("", []string{Prefix}, key(t, "u"))
+	if res != Run || bd.Action != "client.hints" {
+		t.Fatalf("ctrl+b u: %v %+v", res, bd)
+	}
+}
+
 func TestPaletteKey(t *testing.T) {
 	km := Fallback()
 	res, bd, _, _ := km.Lookup("", []string{"ctrl+b"}, key(t, " "))

@@ -625,6 +625,9 @@ func (a *App) applyView(v *rexapi.View) {
 	if a.copy != nil && a.copy.block != a.focusedBlock() {
 		a.exitCopy()
 	}
+	if hm, ok := a.overlay.(*hintMode); ok && hm.block != a.focusedBlock() {
+		a.overlay = nil
+	}
 	a.syncPanes()
 	a.needDraw = true
 }
