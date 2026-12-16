@@ -80,13 +80,15 @@ func (sw *switcher) rowKey() string {
 		return ""
 	}
 	r := sw.rows[sw.sel]
-	switch {
-	case r.s != nil:
-		return "s:" + r.s.info.SessionID
-	case r.dir != nil:
+	switch r.kind {
+	case rowSession:
+		return "s:" + r.host.key + ":" + r.s.info.SessionID
+	case rowDir:
 		return "d:" + r.dir.path
+	case rowNew:
+		return "n:" + r.host.key
 	}
-	return "new"
+	return ""
 }
 
 func (sw *switcher) selectKey(key string) {
@@ -192,7 +194,7 @@ func (sw *switcher) filterDirs() []swRow {
 		if !ok {
 			continue
 		}
-		rows = append(rows, swRow{dir: d, matches: m, score: score})
+		rows = append(rows, swRow{kind: rowDir, dir: d, matches: m, score: score})
 	}
 	for i := 1; i < len(rows); i++ {
 		for j := i; j > 0 && rows[j].score > rows[j-1].score; j-- {
@@ -205,10 +207,10 @@ func (sw *switcher) filterDirs() []swRow {
 	return rows
 }
 
-// openDir switches to the session named after d, or makes one that
-// starts in d.
+// openDir switches to the session on the current host named after d, or
+// makes one there that starts in d.
 func (sw *switcher) openDir(a *App, d swDir) {
-	sessions := sw.sessions
+	sessions := sw.byHost[a.hostKey]
 	sw.close(a)
 	if !sw.loaded {
 		sessions = nil

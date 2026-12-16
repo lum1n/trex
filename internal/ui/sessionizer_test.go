@@ -33,9 +33,13 @@ func TestFilterDirs(t *testing.T) {
 	for _, d := range []string{"/r/api", "/r/trex", "/r/textual", "/r/web"} {
 		sw.addDir(d)
 	}
+	h := &swHost{key: "local", local: true, current: true}
+	sw.hosts = []*swHost{h}
+	sw.byHost = map[string][]*swSession{}
 	for _, n := range []string{"work", "tools", "notes"} {
-		sw.sessions = append(sw.sessions, &swSession{info: rexapi.SessionInfo{SessionID: n, Label: n}})
+		sw.byHost[h.key] = append(sw.byHost[h.key], &swSession{info: rexapi.SessionInfo{SessionID: n, Label: n}, host: h})
 	}
+	sw.rebuild()
 
 	// No query: sessions only.
 	sw.filter()
@@ -55,7 +59,7 @@ func TestFilterDirs(t *testing.T) {
 	if len(dirs) != 2 || dirs[0] != "textual" && dirs[0] != "trex" {
 		t.Fatalf("dirs for te: %v", dirs)
 	}
-	if last := sw.rows[len(sw.rows)-1]; last.s != nil || last.dir != nil {
+	if last := sw.rows[len(sw.rows)-1]; last.kind != rowNew {
 		t.Fatal("new session row should come last")
 	}
 
@@ -82,5 +86,16 @@ func TestFilterDirs(t *testing.T) {
 	sw.selectKey(key)
 	if d := sw.rows[sw.sel].dir; d == nil || d.name != "web" {
 		t.Fatalf("selection moved to %+v", sw.rows[sw.sel])
+	}
+
+	// With other hosts, directories stay under the current one.
+	other := &swHost{key: "studio", label: "studio"}
+	sw.hosts = append(sw.hosts, other)
+	sw.query = []rune("we")
+	sw.filter()
+	for _, r := range sw.rows {
+		if r.kind == rowDir && r.host != h {
+			t.Fatalf("directory under %q", r.host.key)
+		}
 	}
 }

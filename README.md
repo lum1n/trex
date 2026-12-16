@@ -24,8 +24,17 @@ trex                 # attach to the last session, or make one
 trex -t work         # attach to "work", creating it if missing
 trex new -s scratch  # make a session and attach
 trex ls
+trex ls --all        # also every host's sessions, as studio:work
+trex -H studio -t work   # attach to "work" on the host "studio"
 trex -S host:7000    # another server
 ```
+
+TRex follows your hosts, the other Rex servers you know by label (`rex
+hosts`). It reads them from your home server (`rex home`; this machine
+unless you chose another) and keeps up as hosts are added or removed. It
+connects to each by trying its endpoints in order: Unix sockets, `host:port`,
+or a name such as a tailnet name, tried as `https://NAME`, then port 7297.
+A host with the local server's own `host_id` is left out.
 
 Keys are tmux's defaults (`ctrl+b ?` lists them). They are TRex's default
 layer in Rex's keymap, so `rex.bind` and `rex.unbind` in `init.lua` override
@@ -45,8 +54,16 @@ when the filter matches fewer than three sessions, it lists directories
 too, from the directories of your panes and the subdirectories of
 `TREX_PROJECTS` (a `:`-separated list, `~/repos` by default). ↵ on one
 switches to the session named after the directory, or makes it with its
-shell started there. `C-b w` opens it on the
-current session's next window. Windows without a label of their own are
+shell started there; directories belong to the server TRex is connected to.
+`C-b w` opens it on the current session's next window. With hosts, the
+switcher groups sessions by host, the local server first and then by label;
+a host it can't reach is greyed out with the error. A typed name is offered
+as a new session on each reachable host, and `:new-session -H studio -s
+NAME` makes one there. Choosing a session on another host moves TRex's
+connection to that server, with its own key bindings, reconnects and theme,
+and the status line shows the host before the session, as `studio:work`.
+Paths of panes on another host are never looked up here, so they show no
+git branch. Windows without a label of their own are
 named `DIR - PROGRAM` after their focused pane, such as `trex - nvim`.
 
 `C-b space` opens the command palette: every TRex action and every action

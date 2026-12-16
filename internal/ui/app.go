@@ -19,6 +19,7 @@ import (
 	"golang.org/x/term"
 
 	"trex/internal/actions"
+	"trex/internal/hosts"
 	"trex/internal/input"
 	"trex/internal/layout"
 	"trex/internal/pane"
@@ -30,6 +31,21 @@ import (
 type Options struct {
 	OwnMode string // take or request
 	Layout  string // see layoutNames; empty reads TREX_LAYOUT
+
+	// Info is the client description sent in hello, for new connections.
+	Info map[string]string
+	// Local is the server TRex started on, and LocalHostID its host_id.
+	// Hosts with that host_id are left out of the host list.
+	Local       rexapi.Server
+	LocalHostID string
+	// PathHostID is the host_id of blocks whose paths TRex may read on
+	// this machine (git branches); empty when it can't tell.
+	PathHostID string
+	// Host is the label of the host the first session is on; empty for
+	// the local server. HostKey is its entry's ID in the host list.
+	Host, HostKey string
+	// NoHosts turns off following the host list.
+	NoHosts bool
 }
 
 // App is one attached client.
@@ -100,7 +116,12 @@ type App struct {
 	themeSent   map[string]bool
 	themeTimer  *time.Timer
 	popups      map[string]string // session -> its popup shell's block
-	synced      map[string]bool   // window IDs with synchronize-panes on
+
+	hosts     *hosts.Directory // nil when not following the host list
+	hostsCh   chan struct{}    // the host list or a host's state changed
+	hostLabel string           // the current server's label; empty when local
+	hostKey   string           // the current server's entry in the host list
+	synced    map[string]bool  // window IDs with synchronize-panes on
 
 	ctx          context.Context // lives as long as Attach
 	reconnecting int             // attempt number while the connection is down, else 0
@@ -143,7 +164,17 @@ func New(api *rexapi.Client, opts Options) *App {
 		host:        host,
 		in:          os.Stdin,
 		out:         os.Stdout,
+		hostsCh:     make(chan struct{}, 1),
+		hostLabel:   opts.Host,
+		hostKey:     hostKeyOr(opts.HostKey),
 	}
+}
+
+func hostKeyOr(k string) string {
+	if k == "" {
+		return "local"
+	}
+	return k
 }
 
 // post runs fn on the main loop.
@@ -172,6 +203,16 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 		return "", err
 	}
 	a.loadKeymap()
+	if !a.opts.NoHosts {
+		a.hosts = hosts.New(a.opts.Local, a.opts.LocalHostID, a.opts.Info, func() {
+			select {
+			case a.hostsCh <- struct{}{}:
+			default:
+			}
+		})
+		a.hosts.Start()
+		defer a.hosts.Close()
+	}
 
 	st, err := term.MakeRaw(int(a.in.Fd()))
 	if err != nil {
@@ -241,6 +282,11 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 			fn()
 		case <-a.dirty:
 			a.needDraw = true
+		case <-a.hostsCh:
+			if sw, ok := a.overlay.(*switcher); ok {
+				sw.hostsChanged(a)
+			}
+			a.needDraw = true
 		case <-winch:
 			a.updateSize()
 			a.renderer.Invalidate()
@@ -248,7 +294,7 @@ func (a *App) Attach(ctx context.Context, sessionID string) (string, error) {
 			a.needDraw = true
 		case <-tick.C:
 			if sw, ok := a.overlay.(*switcher); ok {
-				if s := sw.selected(); s != nil && !s.current {
+				if s := sw.selected(); s != nil && !s.current && s.host.current {
 					a.pollProcNames(s.info.SessionID, s.view)
 				}
 			}
@@ -846,17 +892,7 @@ func (a *App) switchSession(id string) {
 		return
 	}
 	old := a.sessionID
-	for bid, p := range a.panes {
-		go p.Close()
-		delete(a.panes, bid)
-	}
-	a.sizes = map[string][2]int{}
-	a.tried = map[string]bool{}
-	a.bells = map[string]bool{}
-	a.themeSent = map[string]bool{}
-	a.exitCopy()
-	a.overlay = nil
-	a.lastWindow, a.curWindow = "", ""
+	a.resetSession()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	a.api.Call(ctx, "session.detach", map[string]any{"session_id": old}, nil)
@@ -870,6 +906,145 @@ func (a *App) switchSession(id string) {
 	a.syncPanes()
 	a.renderer.Invalidate()
 	a.needDraw = true
+}
+
+// resetSession drops what TRex keeps about the attached session before it
+// attaches to another.
+func (a *App) resetSession() {
+	for bid, p := range a.panes {
+		go p.Close()
+		delete(a.panes, bid)
+	}
+	a.sizes = map[string][2]int{}
+	a.tried = map[string]bool{}
+	a.bells = map[string]bool{}
+	a.themeSent = map[string]bool{}
+	a.exitCopy()
+	if sw, ok := a.overlay.(*switcher); ok {
+		sw.close(a)
+	}
+	a.overlay = nil
+	a.lastWindow, a.curWindow = "", ""
+}
+
+// switchHost attaches to a session on another Rex server: it connects
+// there, then moves TRex's control connection, and with it every pane's
+// data connection, to that server.
+func (a *App) switchHost(key, sessionID, windowID string) {
+	if key == a.hostKey {
+		a.switchSession(sessionID)
+		if windowID != "" && a.view != nil && windowID != a.view.ActiveWindowID {
+			a.call("session.focus_window", a.sess("window_id", windowID), nil)
+		}
+		return
+	}
+	if a.hosts == nil {
+		return
+	}
+	h, ok := a.hosts.Get(key)
+	if !ok {
+		a.showErrorText("That host is gone from the host list")
+		return
+	}
+	name := hostName(h)
+	a.showMessage("Connecting to " + name + "…")
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		var c *rexapi.Client
+		var err error
+		if h.Local {
+			c, err = rexapi.Dial(ctx, a.opts.Local, a.opts.Info)
+		} else {
+			c, _, err = rexapi.DialEndpoints(ctx, preferEndpoint(h.Endpoint, h.Def.Endpoints), a.opts.Info)
+		}
+		a.post(func() {
+			if err != nil {
+				a.showErrorText("Can't reach " + name + ": " + err.Error())
+				return
+			}
+			a.moveTo(c, h, sessionID, windowID)
+		})
+	}()
+}
+
+// preferEndpoint puts the endpoint that answered last first.
+func preferEndpoint(first string, eps []string) []string {
+	if first == "" {
+		return eps
+	}
+	out := []string{first}
+	for _, e := range eps {
+		if e != first {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func hostName(h hosts.Host) string {
+	if h.Local {
+		return "the local server"
+	}
+	return h.Label
+}
+
+// moveTo makes c TRex's connection and attaches to sessionID there. If the
+// attach fails, TRex stays where it was.
+func (a *App) moveTo(c *rexapi.Client, h hosts.Host, sessionID, windowID string) {
+	logf("move to host %q session %s", h.Label, sessionID)
+	old, oldHostID, oldSession := a.api, a.hostID, a.sessionID
+	a.resetSession()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	old.Call(ctx, "session.detach", map[string]any{"session_id": oldSession}, nil)
+	a.api, a.hostID = c, ""
+	if err := a.attach(ctx, sessionID); err != nil {
+		c.Close()
+		a.api, a.hostID = old, oldHostID
+		a.showError("attach", err)
+		if err := a.attach(ctx, oldSession); err != nil {
+			a.leave("[detached]")
+			return
+		}
+		a.syncPanes()
+		a.renderer.Invalidate()
+		return
+	}
+	old.Close()
+	a.hostKey = h.ID
+	a.hostLabel = ""
+	if !h.Local {
+		a.hostLabel = h.Label
+	}
+	a.attachedAll = false
+	a.kmHash = ""
+	a.blocks = map[string]*blockInfo{}
+	a.procNames = map[string]string{}
+	a.procAsked = map[string]time.Time{}
+	a.loadKeymap()
+	a.syncPanes()
+	if windowID != "" && windowID != a.view.ActiveWindowID {
+		a.call("session.focus_window", a.sess("window_id", windowID), nil)
+	}
+	a.renderer.Invalidate()
+	a.needDraw = true
+	if a.hostLabel != "" {
+		a.showMessage("On " + a.hostLabel)
+	}
+}
+
+// sessionTitle is the session's name, after its host's label when the
+// session isn't on the local server.
+func (a *App) sessionTitle() string {
+	label := ""
+	if a.view != nil {
+		label = a.view.Label
+	}
+	if a.hostLabel != "" {
+		return a.hostLabel + ":" + label
+	}
+	return label
 }
 
 // sessions lists the server's sessions in order.
