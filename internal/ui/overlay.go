@@ -328,6 +328,7 @@ var commandAliases = map[string]string{
 	"swapp": "swap-pane", "respawnp": "respawn-pane", "breakp": "break-pane", "joinp": "join-pane", "movep": "move-pane", "switchc": "switch-client", "new": "new-session",
 	"lsk": "list-keys", "displayp": "display-panes", "pasteb": "paste-buffer", "copy": "copy-mode",
 	"display": "display-message", "send": "send-keys", "setb": "set-buffer",
+	"set-option": "set",
 }
 
 // runCommand runs a tmux-style command line.
@@ -529,6 +530,15 @@ func (a *App) runOne(line string) {
 		run("client.paste", nil)
 	case "set-buffer":
 		a.paste = arg
+	case "set":
+		var name, value string
+		if len(rest) > 0 {
+			name = rest[0]
+		}
+		if len(rest) > 1 {
+			value = rest[1]
+		}
+		a.setOption(name, value)
 	case "list-keys":
 		run("client.list_keys", nil)
 	case "display-panes":
