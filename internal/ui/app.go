@@ -103,6 +103,8 @@ type App struct {
 
 	ctx          context.Context // lives as long as Attach
 	reconnecting int             // attempt number while the connection is down, else 0
+	respawning   map[string]bool // exited block -> its replacement is under way
+	dim          bool            // draw panes without focus faint
 }
 
 // New makes an app on a connected client.
@@ -120,6 +122,7 @@ func New(api *rexapi.Client, opts Options) *App {
 	}
 	return &App{
 		lay:         lay,
+		dim:         initialDim(),
 		api:         api,
 		opts:        opts,
 		panes:       map[string]*pane.Pane{},

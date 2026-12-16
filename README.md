@@ -75,10 +75,25 @@ something waits for you, red for errors, green when work is done. Set
 `TREX_ACCENT` for an accent: `cursor` (your terminal's cursor color), a
 palette number, or `#rrggbb`.
 
+`TREX_DIM=1` (or `:set dim on`, `:set dim off`) draws panes without focus
+faint, keeping their own colors. It is off by default, and never dims a
+pane in copy mode or while `C-b q`, the switcher or a picker is showing
+panes.
+
 `rex actions -C <trex client>` lists TRex's actions, and
 `rex do -C <trex client> pane.split direction=down` runs one. `C-b R` enters
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
+
+New panes (`C-b %`, `C-b "`), new windows (`C-b c`) and `C-b !` start their
+shell in the focused pane's directory, or in your home directory when that
+directory is unknown or the pane runs on another host. The `pane.split`,
+`window.new` and `pane.break` actions take `cwd = "home"` to always start in
+the home directory:
+
+```lua
+rex.bind("ctrl+b>shift+c", "window.new", { cwd = "home" })
+```
 
 ``C-b ` `` (action `pane.popup`, `:display-popup`) toggles a scratch shell
 that floats over the window. Each session has one, and it opens in the
