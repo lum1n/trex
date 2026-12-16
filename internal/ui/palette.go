@@ -135,6 +135,9 @@ func (p *palette) filter() {
 
 func (p *palette) fullscreen() bool { return false }
 
+// pageStep is how far page keys move in a floating list.
+func pageStep(a *App) int { return max(1, a.area().H/3) }
+
 func (p *palette) key(a *App, k input.Key) bool {
 	ctrl := k.Mods&input.Ctrl != 0
 	switch {
@@ -150,6 +153,14 @@ func (p *palette) key(a *App, k input.Key) bool {
 		if p.sel < len(p.rows)-1 {
 			p.sel++
 		}
+	case k.Name == "pageup" || ctrl && k.Unshifted == 'b':
+		p.sel = max(0, p.sel-pageStep(a))
+	case k.Name == "pagedown" || ctrl && k.Unshifted == 'f':
+		p.sel = max(0, min(len(p.rows)-1, p.sel+pageStep(a)))
+	case k.Name == "home":
+		p.sel = 0
+	case k.Name == "end":
+		p.sel = max(0, len(p.rows)-1)
 	case k.Name == "backspace":
 		if len(p.query) > 0 {
 			p.query = p.query[:len(p.query)-1]

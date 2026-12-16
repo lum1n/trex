@@ -633,6 +633,34 @@ func (sw *switcher) key(a *App, k input.Key) bool {
 		if sw.move(1) {
 			sw.preview(a)
 		}
+	case k.Name == "pageup" || ctrl && k.Unshifted == 'b':
+		moved := false
+		for i := 0; i < pageStep(a); i++ {
+			moved = sw.move(-1) || moved
+		}
+		if moved {
+			sw.preview(a)
+		}
+	case k.Name == "pagedown" || ctrl && k.Unshifted == 'f':
+		moved := false
+		for i := 0; i < pageStep(a); i++ {
+			moved = sw.move(1) || moved
+		}
+		if moved {
+			sw.preview(a)
+		}
+	case k.Name == "home":
+		sw.sel = 0
+		if len(sw.rows) > 0 && !sw.rows[0].selectable() {
+			sw.move(1)
+		}
+		sw.preview(a)
+	case k.Name == "end":
+		sw.sel = max(0, len(sw.rows)-1)
+		for sw.sel > 0 && !sw.rows[sw.sel].selectable() {
+			sw.sel--
+		}
+		sw.preview(a)
 	case k.Name == "left" || ctrl && k.Unshifted == 'h' || k.Name == "tab" && k.Mods&input.Shift != 0:
 		if v := sw.selView(a); v != nil && len(v.Windows) > 0 {
 			s.win = (s.win - 1 + len(v.Windows)) % len(v.Windows)
