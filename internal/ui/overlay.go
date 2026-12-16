@@ -353,7 +353,7 @@ func (a *App) runOne(line string) {
 		if strings.HasPrefix(w, "-") && len(w) == 2 {
 			f := w[1:]
 			// Flags that take a value.
-			if strings.Contains("tsnTF", f) && i+1 < len(words) {
+			if strings.Contains("tsnTFH", f) && i+1 < len(words) {
 				flags[f] = words[i+1]
 				i++
 			} else {
@@ -501,7 +501,11 @@ func (a *App) runOne(line string) {
 			a.call("session.set_label", a.sess("label", arg), nil)
 		}
 	case "new-session":
-		a.newSession(flags["s"])
+		if label := flags["H"]; label != "" {
+			a.newSessionOnLabel(label, flags["s"])
+		} else {
+			a.newSession(flags["s"])
+		}
 	case "switch-client":
 		switch {
 		case has("n"):

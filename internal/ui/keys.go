@@ -307,7 +307,7 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 			}
 		}
 	case "client.detach":
-		a.leave(fmt.Sprintf("[detached (from session %s)]", a.view.Label))
+		a.leave(fmt.Sprintf("[detached (from session %s)]", a.sessionTitle()))
 	case "client.command_prompt":
 		a.openPrompt(":", "", a.runCommand)
 	case "client.copy_mode":
@@ -504,6 +504,54 @@ func (a *App) newSession(name string) {
 		json.Unmarshal(raw, &r)
 		a.switchSession(r.SessionID)
 	})
+}
+
+// newSessionOnLabel makes a session on the host with this label (the
+// local server for "local") and attaches to it.
+func (a *App) newSessionOnLabel(label, name string) {
+	if a.hosts == nil {
+		a.showErrorText("No host list")
+		return
+	}
+	if strings.EqualFold(label, "local") {
+		label = ""
+	}
+	h, ok := a.hosts.Find(label)
+	if !ok {
+		a.showErrorText("No host called " + label)
+		return
+	}
+	a.newSessionOn(h.ID, name)
+}
+
+// newSessionOn makes a session on the host with this key, then attaches.
+func (a *App) newSessionOn(key, name string) {
+	if key == a.hostKey {
+		a.newSession(name)
+		return
+	}
+	h, ok := a.hosts.Get(key)
+	if !ok || h.Client == nil {
+		a.showErrorText("Can't reach " + hostName(h) + " to make a session there")
+		return
+	}
+	p := map[string]any{"initial_windows": []any{map[string]any{"layout": rexapi.ShellLayout()}}}
+	if name != "" {
+		p["label"] = name
+	}
+	go func() {
+		var r struct {
+			SessionID string `json:"session_id"`
+		}
+		err := h.Client.Call(bg(), "session.create", p, &r)
+		a.post(func() {
+			if err != nil {
+				a.showError("new-session", err)
+				return
+			}
+			a.switchHost(key, r.SessionID, "")
+		})
+	}()
 }
 
 // breakPane moves the focused pane into a new window, as tmux's

@@ -341,13 +341,14 @@ type branchEntry struct {
 }
 
 // isLocal reports whether a block runs on this machine, so TRex can look
-// at its files.
+// at its files. A block on another host (its host_id differs) has paths
+// that mean nothing here, whichever server TRex is attached to.
 func (a *App) isLocal(win *rexapi.Window, block string) bool {
-	if a.api.Server.Socket == "" || a.hostID == "" || win == nil {
+	if a.opts.PathHostID == "" || win == nil {
 		return false
 	}
 	b := win.Block(block)
-	return b != nil && b.HostID == a.hostID
+	return b != nil && b.HostID == a.opts.PathHostID
 }
 
 // statusItem is one clickable window name in the status line.
@@ -380,11 +381,7 @@ func (a *App) drawStatus(g *screen.Grid) (screen.Cursor, bool) {
 	}
 
 	x := 0
-	label := ""
-	if a.view != nil {
-		label = a.view.Label
-	}
-	x = pill(g, x, y, a.W, screen.Truncate(label, 24), pillAccent)
+	x = pill(g, x, y, a.W, screen.Truncate(a.sessionTitle(), 24), pillAccent)
 	x++
 	maxX := a.W - rw - 1
 
@@ -535,7 +532,7 @@ func (a *App) statusRight() []segment {
 			}
 		}
 	}
-	if a.api.Server.Socket == "" {
+	if a.api.Server.Socket == "" && a.hostLabel == "" {
 		out = append(out, segment{text: a.serverName(), style: stGrey})
 	}
 	out = append(out, segment{text: time.Now().Format("15:04"), style: stGrey})

@@ -152,7 +152,7 @@ func (a *App) windowCounter() string {
 		return ""
 	}
 	i := a.windowIndex(a.view.ActiveWindowID)
-	return fmt.Sprintf("%s · %d/%d", a.view.Label, i, len(a.view.Windows))
+	return fmt.Sprintf("%s · %d/%d", a.sessionTitle(), i, len(a.view.Windows))
 }
 
 // paneLabel is a pane's title: number, program, directory and branch,
@@ -297,7 +297,7 @@ func (a *App) drawTabStrip(g *screen.Grid) {
 		return
 	}
 	y := 0
-	x := pill(g, 0, y, a.W, screen.Truncate(a.view.Label, 20), pillAccent)
+	x := pill(g, 0, y, a.W, screen.Truncate(a.sessionTitle(), 20), pillAccent)
 	a.click(layout.Rect{X: 0, Y: y, W: x, H: 1}, func() { a.openSwitcher(false) })
 	x++
 	right := a.statusRight()
@@ -380,7 +380,7 @@ func (a *App) drawRail(g *screen.Grid, win *rexapi.Window) {
 	}
 	inner := w - 2
 	y := 0
-	end := pill(g, 0, y, w-1, screen.Truncate(a.view.Label, inner-4), pillAccent)
+	end := pill(g, 0, y, w-1, screen.Truncate(a.sessionTitle(), inner-4), pillAccent)
 	a.click(layout.Rect{X: 0, Y: y, W: end, H: 1}, func() { a.openSwitcher(false) })
 	y += 2
 	g.Text(1, y, w-1, "WINDOWS", stGrey)
@@ -518,7 +518,7 @@ func (a *App) drawIsland(g *screen.Grid) {
 			}
 		}
 	}
-	parts = append(parts, labelPart{text: a.view.Label, style: stAccent})
+	parts = append(parts, labelPart{text: a.sessionTitle(), style: stAccent})
 	if w := a.activeWindow(); w != nil {
 		parts = append(parts, labelPart{text: a.windowName(*w), style: stText})
 	}
@@ -896,7 +896,7 @@ func (a *App) drawHints(g *screen.Grid) {
 	if a.view != nil {
 		x := r.X + 2
 		y := r.Y + 1
-		x = g.Text(x, y, r.X+r.W-2, a.view.Label+"  ", stAccent)
+		x = g.Text(x, y, r.X+r.W-2, a.sessionTitle()+"  ", stAccent)
 		for i, wn := range a.view.Windows {
 			st := stGrey
 			if wn.WindowID == a.view.ActiveWindowID {
