@@ -80,6 +80,16 @@ palette number, or `#rrggbb`.
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
 
+New panes (`C-b %`, `C-b "`), new windows (`C-b c`) and `C-b !` start their
+shell in the focused pane's directory, or in your home directory when that
+directory is unknown or the pane runs on another host. The `pane.split`,
+`window.new` and `pane.break` actions take `cwd = "home"` to always start in
+the home directory:
+
+```lua
+rex.bind("ctrl+b>shift+c", "window.new", { cwd = "home" })
+```
+
 ``C-b ` `` (action `pane.popup`, `:display-popup`) toggles a scratch shell
 that floats over the window. Each session has one, and it opens in the
 focused pane's directory. When the popup has focus, ``C-b ` `` hides it;
