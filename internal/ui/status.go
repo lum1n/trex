@@ -522,6 +522,9 @@ func (a *App) statusRight() []segment {
 	if a.copy != nil {
 		out = append(out, segment{text: "COPY", pill: pillCyan, isPill: true})
 	}
+	if a.syncOn() {
+		out = append(out, segment{text: syncText, pill: pillBlue, isPill: true})
+	}
 	win := a.activeWindow()
 	focused := a.focusedBlock()
 	if bi := a.blocks[focused]; bi != nil && bi.cwd != "" {

@@ -52,6 +52,7 @@ func (a *App) pasteText(text string) {
 		return
 	}
 	a.call("block.event", a.sess("block_id", b, "event", map[string]any{"type": "paste", "payload": map[string]any{"text": text}}), nil)
+	a.syncPaste(text)
 }
 
 func (a *App) handleKey(k input.Key) {
@@ -126,6 +127,11 @@ func (a *App) sendKey(k input.Key, prefix []string) {
 	// Typing returns a scrolled pane to the bottom, as a terminal does.
 	if pn := a.panes[b]; pn != nil {
 		pn.ScrollBottom()
+	}
+	// A key forwarded after a prefix stays in the focused pane: the
+	// others would need the prefix keys encoded too.
+	if len(prefix) == 0 {
+		a.syncKey(k)
 	}
 }
 
@@ -226,6 +232,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		}
 	case "pane.popup":
 		a.togglePopup()
+	case "pane.edit_scrollback":
+		a.editScrollback()
 	case "pane.respawn":
 		a.respawnPane(focused, args.boolean("kill", false))
 	case "pane.rename":
@@ -284,6 +292,8 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.openPrompt("(rename-window) ", cur, func(s string) {
 			a.call("session.set_window_label", a.sess("window_id", id, "label", s), nil)
 		})
+	case "window.sync":
+		a.setSync(args.str("state"))
 	case "window.choose":
 		a.openSwitcher(true)
 	case "session.choose":
@@ -310,13 +320,26 @@ func (a *App) run(name string, rawArgs json.RawMessage, k input.Key) {
 		a.leave(fmt.Sprintf("[detached (from session %s)]", a.sessionTitle()))
 	case "client.command_prompt":
 		a.openPrompt(":", "", a.runCommand)
+	case "client.palette":
+		a.openPalette()
 	case "client.copy_mode":
 		a.enterCopy()
 		if k.Name == "pageup" && a.copy != nil {
 			a.copy.page(a, -1)
 		}
+	case "client.hints":
+		a.enterHints()
 	case "client.paste":
 		a.pasteText(a.paste)
+	case "client.search_all":
+		all := a.searchAllSessions
+		switch args.str("scope") {
+		case "all":
+			all = true
+		case "session":
+			all = false
+		}
+		a.openSearchAll(args.str("query"), all)
 	case "client.list_keys":
 		a.overlay = newKeyList(a)
 	case "client.undo_close":
@@ -488,8 +511,11 @@ func (a *App) swapPane(next bool) {
 	}
 }
 
-func (a *App) newSession(name string) {
-	p := map[string]any{"initial_windows": []any{map[string]any{"layout": rexapi.ShellLayout()}}}
+func (a *App) newSession(name string) { a.newSessionIn(name, "") }
+
+// newSessionIn makes a session whose shell starts in dir, and attaches.
+func (a *App) newSessionIn(name, dir string) {
+	p := map[string]any{"initial_windows": []any{map[string]any{"layout": rexapi.ShellLayoutAt(dir)}}}
 	if name != "" {
 		p["label"] = name
 	}

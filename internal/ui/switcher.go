@@ -32,6 +32,7 @@ type switcher struct {
 	loaded   bool
 	previews map[string]*pane.Pane     // block -> mirror, for other sessions
 	attached map[string]*rexapi.Client // host key + session -> its connection, attached for previews
+	dirs     []swDir                   // the sessionizer's directories
 
 	cursorX, cursorY int // the query's text cursor, after a draw
 }
@@ -90,17 +91,21 @@ const (
 	rowNew               // "+ new session" on host
 	rowHeader            // a host's name; not selectable
 	rowNote              // a line about the host above, such as its error
+	rowDir               // a sessionizer directory on the current host
 )
 
 type swRow struct {
 	kind    swRowKind
 	s       *swSession
 	host    *swHost
-	matches []int // rune indexes of the label that matched
+	dir     *swDir // set for a directory
+	matches []int  // rune indexes of the label (or directory name) that matched
 	score   int
 }
 
-func (r swRow) selectable() bool { return r.kind == rowSession || r.kind == rowNew }
+func (r swRow) selectable() bool {
+	return r.kind == rowSession || r.kind == rowNew || r.kind == rowDir
+}
 
 const openAnim = 110 * time.Millisecond
 
@@ -122,6 +127,7 @@ func (a *App) openSwitcher(windows bool) {
 	cur.win = max(0, a.windowIndex(a.view.ActiveWindowID))
 	sw.byHost[curHost.key] = []*swSession{cur}
 	sw.rebuild()
+	a.loadDirs(sw)
 	sw.filter()
 	sw.selectSession(curHost.key, a.sessionID)
 	if windows {
@@ -153,7 +159,9 @@ func (a *App) openSwitcher(windows bool) {
 					list = append(list, cur)
 					continue
 				}
-				list = append(list, newSwSession(s, got[s.SessionID], curHost))
+				e := newSwSession(s, got[s.SessionID], curHost)
+				a.readCwds(sw, s.SessionID, e.view)
+				list = append(list, e)
 			}
 			curHost.loading, curHost.loaded = false, true
 			sw.loaded = true
@@ -432,6 +440,12 @@ func (sw *switcher) filter() {
 				}
 			}
 		}
+		if h.current && len(rows) < fewSessions {
+			for _, d := range sw.filterDirs() {
+				d.host = h
+				rows = append(rows, d)
+			}
+		}
 		offer := name != "" && !exact && h.reachable()
 		if offer {
 			rows = append(rows, swRow{kind: rowNew, host: h})
@@ -688,6 +702,10 @@ func (sw *switcher) choose(a *App) {
 	if r == nil || !r.selectable() {
 		return
 	}
+	if r.kind == rowDir {
+		sw.openDir(a, *r.dir)
+		return
+	}
 	if r.kind == rowNew {
 		name := strings.TrimSpace(string(sw.query))
 		key := r.host.key
@@ -806,6 +824,10 @@ func (sw *switcher) drawList(a *App, g *screen.Grid, r layout.Rect) {
 		if selected {
 			base = styleRowSel
 		}
+		if row.kind == rowDir {
+			sw.drawDir(g, layout.Rect{X: r.X, Y: y, W: r.W, H: 1}, row, base)
+			continue
+		}
 		if row.kind == rowNew {
 			g.Text(r.X+2, y, r.X+r.W, "+ new session “"+strings.TrimSpace(string(sw.query))+"”", styleAccent)
 			continue
@@ -872,9 +894,11 @@ func (sw *switcher) drawHeader(g *screen.Grid, r layout.Rect, y int, h *swHost) 
 func (sw *switcher) drawPreview(a *App, g *screen.Grid, r layout.Rect) {
 	s := sw.selected()
 	if s == nil {
-		if row := sw.selectedRow(); row != nil && row.kind == rowNew {
+		if row := sw.selectedRow(); row != nil && (row.kind == rowNew || row.kind == rowDir) {
 			msg := "↵ creates a session with one shell"
-			if sw.grouped() {
+			if row.kind == rowDir {
+				msg = "↵ opens a session in " + shortPath(row.dir.path, max(10, r.W-24))
+			} else if sw.grouped() {
 				msg += " on " + row.host.name()
 			}
 			msg = screen.Truncate(msg, r.W)

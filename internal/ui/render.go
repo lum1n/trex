@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+
 	"trex/internal/layout"
 	"trex/internal/rexapi"
 	"trex/internal/screen"
@@ -10,6 +12,12 @@ func (a *App) render() {
 	if a.W <= 0 || a.H <= 0 {
 		return
 	}
+	g, cur := a.frame()
+	a.out.Write(a.renderer.Frame(g, cur))
+}
+
+// frame draws the screen.
+func (a *App) frame() (*screen.Grid, screen.Cursor) {
 	g := screen.NewGrid(a.W, a.H)
 	cur := screen.Cursor{}
 	area := a.area()
@@ -40,9 +48,16 @@ func (a *App) render() {
 		if dp, ok := a.overlay.(*displayPanes); ok {
 			dp.drawOver(a, g, lw)
 		}
+		if hm, ok := a.overlay.(*hintMode); ok {
+			hm.drawOver(a, g, lw)
+		}
 		if sw, ok := a.overlay.(*switcher); ok {
 			sw.draw(a, g, area)
 			cur = screen.Cursor{Visible: true, X: sw.cursorX, Y: sw.cursorY, Shape: 6}
+		}
+		if pl, ok := a.overlay.(*palette); ok {
+			pl.draw(a, g, area)
+			cur = screen.Cursor{Visible: true, X: pl.cursorX, Y: pl.cursorY, Shape: 6}
 		}
 	}
 	if win == nil {
@@ -56,7 +71,8 @@ func (a *App) render() {
 	if a.overlay != nil && a.overlay.fullscreen() {
 		cur.Visible = false
 	}
-	a.out.Write(a.renderer.Frame(g, cur))
+	a.drawReconnecting(g)
+	return g, cur
 }
 
 func (a *App) drawPane(g *screen.Grid, lp *layout.Pane) screen.Cursor {
@@ -75,6 +91,9 @@ func (a *App) drawPane(g *screen.Grid, lp *layout.Pane) screen.Cursor {
 		return screen.Cursor{}
 	}
 	c := p.Draw(g, r.X, r.Y, r.W, r.H)
+	if a.dimPane(lp.BlockID, a.focusedBlock()) {
+		dimRect(g, r)
+	}
 	// The focus layout says it in the pane's top border; elsewhere, and
 	// for floating panes, it goes over the pane's bottom line.
 	if exited != nil && (a.lay != "focus" || lp.Floating) {
@@ -174,4 +193,18 @@ func isBox(s string) bool {
 		}
 	}
 	return false
+}
+
+// drawReconnecting puts a pill at the top middle of the screen, over
+// whatever the layout drew there, while the connection is being retried.
+func (a *App) drawReconnecting(g *screen.Grid) {
+	if a.reconnecting == 0 || a.W < 5 {
+		return
+	}
+	text := screen.Truncate(reconnectingText(a.reconnecting), a.W-4)
+	pill(g, max(0, (a.W-pillWidth(text))/2), 0, a.W, text, pillRed)
+}
+
+func reconnectingText(attempt int) string {
+	return fmt.Sprintf("reconnecting… (attempt %d)", attempt)
 }
