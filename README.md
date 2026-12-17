@@ -8,10 +8,11 @@ the Rex server; TRex only shows and drives them.
 
 ## Build
 
-Needs Go and zig ≥ 0.17 (to build libghostty-vt, the terminal emulator Rex
-itself uses).
+Needs Go, zig ≥ 0.17 (to build libghostty-vt, the terminal emulator Rex
+itself uses) and pkg-config (cgo uses it to find libghostty-vt).
 
 ```sh
+make deps         # optional: installs zig and pkgconf with Homebrew
 make build        # builds libghostty-vt once, then bin/trex
 make test         # unit tests
 make integration  # against a throwaway Rex server, never your own

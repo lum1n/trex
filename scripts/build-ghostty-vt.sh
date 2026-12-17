@@ -19,6 +19,13 @@ if [[ "${1:-}" == "--env" ]]; then
   exit 0
 fi
 
+# cgo runs pkg-config to find the library, so check for it even when the
+# library is already built.
+command -v pkg-config >/dev/null || {
+  echo "pkg-config not found. Install it with \`make deps\`, or: brew install pkgconf (macOS), or your distro's pkgconf package" >&2
+  exit 1
+}
+
 if [[ -f "$OUT/.ref" && "$(cat "$OUT/.ref")" == "$REF" ]]; then
   echo "libghostty-vt already built at $REF"
   exit 0
