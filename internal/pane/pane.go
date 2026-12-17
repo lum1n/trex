@@ -493,6 +493,11 @@ func (p *Pane) readRow(y int) {
 		}
 		var c screen.Cell
 		c.Width = 1
+		// A cell erased while a background color was set (EL, ED, ECH,
+		// scrolling: background color erase) holds only that color, no
+		// text and no style. Neovim and most TUIs paint their background
+		// that way.
+		var eraseBG screen.Color
 		if raw, err := p.rc.Raw(); err == nil {
 			if w, err := raw.Wide(); err == nil {
 				switch w {
@@ -502,6 +507,7 @@ func (p *Pane) readRow(y int) {
 					c.Width = 0
 				}
 			}
+			eraseBG = bgOnly(raw)
 		}
 		if c.Width != 0 {
 			gs, _ := p.rc.GraphemesInto(p.gbuf[:0])
@@ -517,6 +523,9 @@ func (p *Pane) readRow(y int) {
 		if st, err := p.rc.Style(); err == nil && !st.IsDefault() {
 			c.Style = convertStyle(st)
 		}
+		if !eraseBG.IsDefault() {
+			c.Style.BG = eraseBG
+		}
 		if sel, _ := p.rc.Selected(); sel {
 			c.Style.Attrs ^= screen.Inverse
 		}
@@ -526,6 +535,26 @@ func (p *Pane) readRow(y int) {
 	for ; x < len(row); x++ {
 		row[x] = screen.Blank
 	}
+}
+
+// bgOnly returns the color of a cell that holds only a background color,
+// and the default color for any other cell.
+func bgOnly(raw *libghostty.Cell) screen.Color {
+	tag, err := raw.ContentTag()
+	if err != nil {
+		return screen.Color{}
+	}
+	switch tag {
+	case libghostty.CellContentBgColorPalette:
+		if i, err := raw.ColorPalette(); err == nil {
+			return screen.Palette(i)
+		}
+	case libghostty.CellContentBgColorRGB:
+		if c, err := raw.ColorRGB(); err == nil {
+			return screen.RGB(c.R, c.G, c.B)
+		}
+	}
+	return screen.Color{}
 }
 
 func convertColor(c libghostty.StyleColor) screen.Color {
