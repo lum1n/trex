@@ -123,6 +123,13 @@ it: URLs and ports with `xdg-open` (`open` on macOS), paths in `$EDITOR
 a `resize` mode (arrows or hjkl, Esc to leave). `:float-pane` moves a pane
 into a floating layer; `:join-pane -t N` moves it into window N.
 
+`C-b <` and `C-b >` (`window.move` with `direction = "left"` or `"right"`)
+move the active window one place along the window list, wrapping at the
+ends. `:move-window -t N` moves it to index N, `:swap-window -t N` swaps it
+with window N, and `-t -1`/`-t +1` (or `-L`/`-R`) move it one place. In the
+`tabs` and `rail` layouts you can also drag a window to a new place: hold the
+mouse button on it and let go over the window whose place it should take.
+
 New panes (`C-b %`, `C-b "`), new windows (`C-b c`) and `C-b !` start their
 shell in the focused pane's directory, or in your home directory when that
 directory is unknown or the pane runs on another host. The `pane.split`,
