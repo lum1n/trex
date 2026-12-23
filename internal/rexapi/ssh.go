@@ -125,13 +125,20 @@ func (t SSHTarget) dial(ctx context.Context) (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
+	// Not StdoutPipe: Wait closes that as soon as ssh exits, dropping
+	// output that hasn't been read yet and the EOF that Read looks for.
+	stdout, w, err := os.Pipe()
 	if err != nil {
+		stdin.Close()
 		return nil, err
 	}
+	cmd.Stdout = w
 	c := &sshConn{target: t, cmd: cmd, stdin: stdin, stdout: stdout, done: make(chan struct{})}
 	cmd.Stderr = &c.stderr
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	w.Close()
+	if err != nil {
+		stdout.Close()
 		return nil, fmt.Errorf("ssh %s: %w", t.Host, err)
 	}
 	go func() {
@@ -189,6 +196,7 @@ func (c *sshConn) Close() error {
 		if c.cmd.Process != nil {
 			c.cmd.Process.Kill()
 		}
+		c.stdout.Close()
 	})
 	return nil
 }

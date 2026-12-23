@@ -96,3 +96,15 @@ func TestPopupCwd(t *testing.T) {
 		t.Fatalf("pane without info: got %q", got)
 	}
 }
+
+// The editor pane needs a tiled pane to float from too: without one, no
+// editor may start, or it would run on outside any window.
+func TestEditScrollbackNeedsAnchor(t *testing.T) {
+	a := New(&rexapi.Client{Server: rexapi.Server{Socket: "/tmp/rex.sock"}}, Options{})
+	a.view = popupView("window:1", "block:p", "", "shell")
+	a.view.Windows[0].Layers = a.view.Windows[0].Layers[1:]
+	a.editScrollback()
+	if want := "edit-scrollback" + noAnchor; a.message != want || !a.msgErr {
+		t.Fatalf("message %q, want %q", a.message, want)
+	}
+}

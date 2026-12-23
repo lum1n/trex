@@ -98,3 +98,28 @@ func TestDialSSHError(t *testing.T) {
 		t.Fatalf("error %v", err)
 	}
 }
+
+// What ssh wrote before it exited is still there to read: exiting must not
+// close the pipe under the reader.
+func TestSSHOutputSurvivesExit(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ssh"), []byte("#!/bin/sh\nprintf hello\necho 'connection reset' >&2\n"), 0o755)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	c, err := SSHTarget{Host: "box"}.dial(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	select {
+	case <-c.(*sshConn).done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ssh did not exit")
+	}
+	b := make([]byte, 16)
+	if n, err := c.Read(b); err != nil || string(b[:n]) != "hello" {
+		t.Fatalf("read %q, %v", b[:n], err)
+	}
+	if _, err := c.Read(b); err == nil || err.Error() != "connection reset" {
+		t.Fatalf("after the output: %v, want ssh's error", err)
+	}
+}

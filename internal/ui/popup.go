@@ -84,7 +84,7 @@ func (a *App) togglePopup() {
 		if popupAnchor(a.activeWindow(), "") == "" {
 			// Rex makes the shell outside any window; without a pane to
 			// float it from, it would stay there, hidden and running.
-			a.showErrorText(popupNoAnchor)
+			a.showErrorText("popup" + noAnchor)
 			return
 		}
 		opts := map[string]any{}
@@ -110,7 +110,7 @@ func (a *App) togglePopup() {
 				return
 			}
 			a.popups[sid] = r.BlockID
-			a.floatOver(r.BlockID, "popup")
+			a.floatNew(r.BlockID, "popup")
 		})
 	}
 }
@@ -119,12 +119,13 @@ func (a *App) togglePopup() {
 // the active window and focuses it; what names it in errors. Rex floats
 // only a block that is in a window's layout, so it goes beside a tiled pane
 // first and floats from there; the calls run in order, so the split never
-// reaches the screen on its own.
-func (a *App) floatOver(block, what string) {
+// reaches the screen on its own. It reports whether there was a pane to
+// float from.
+func (a *App) floatOver(block, what string) bool {
 	anchor := popupAnchor(a.activeWindow(), block)
 	if anchor == "" {
-		a.showErrorText(what + ": the window has no tiled pane to open it over")
-		return
+		a.showErrorText(what + noAnchor)
+		return false
 	}
 	fail := func(_ json.RawMessage, err error) {
 		if err != nil {
@@ -134,9 +135,18 @@ func (a *App) floatOver(block, what string) {
 	a.call("session.move_block", a.sess("block_id", block, "anchor_block_id", anchor), fail)
 	a.call("session.float_block", a.sess("block_id", block, "bounds", popupBounds), fail)
 	a.call("session.focus_block", a.sess("block_id", block), fail)
+	return true
 }
 
-const popupNoAnchor = "popup: the window has no tiled pane to open it over"
+// floatNew is floatOver for a block just made, which is in no window yet.
+// If it can't be placed it is closed, or it would run on out of sight.
+func (a *App) floatNew(block, what string) {
+	if !a.floatOver(block, what) {
+		a.call("block.close", a.sess("block_id", block), nil)
+	}
+}
+
+const noAnchor = ": the window has no tiled pane to open it over"
 
 // popupAnchor is a tiled pane of w, other than block, for a floating pane
 // such as the popup to float from, or "".

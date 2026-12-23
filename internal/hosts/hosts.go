@@ -299,9 +299,14 @@ func (d *Directory) load() {
 		}
 		changed := !sameEndpoints(e.Def.Endpoints, def.Endpoints)
 		e.Label, e.Def = def.Label, def
-		if changed && e.Client != nil {
-			go e.Client.Close()
+		if changed {
+			if e.Client != nil {
+				go e.Client.Close()
+			}
 			e.Client, e.State = nil, Connecting
+			// Drop the result of a dial to the old endpoints.
+			e.gen++
+			e.dialing = false
 		}
 	}
 	for id, e := range d.entries {

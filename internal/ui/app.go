@@ -127,6 +127,7 @@ type App struct {
 
 	ctx          context.Context // lives as long as Attach
 	reconnecting int             // attempt number while the connection is down, else 0
+	stopRetry    func()          // ends the retries startReconnect began
 	respawning   map[string]bool // exited block -> its replacement is under way
 	dim          bool            // draw panes without focus faint
 	jump         *searchJump     // a search hit to show once its pane is ready
@@ -801,23 +802,42 @@ func (a *App) startReconnect() {
 	logf("connection lost: %v; reconnecting", a.api.Err())
 	a.reconnecting = 1
 	a.needDraw = true
-	ctx := a.ctx
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.stopRetry = cancel
+	// TRex may move to another host meanwhile, so hold on to the client
+	// that dropped, and do nothing once it isn't TRex's any more.
+	api := a.api
 	post := func(fn func()) bool {
 		select {
-		case a.calls <- fn:
+		case a.calls <- func() {
+			if a.api == api {
+				fn()
+			}
+		}:
 			return true
 		case <-ctx.Done():
 			return false
 		}
 	}
 	go func() {
+		defer cancel()
 		for i := range reconnectAttempts {
 			if i > 0 && !post(func() { a.reconnecting = i + 1; a.needDraw = true }) {
 				return
 			}
-			err := a.api.Reconnect(ctx)
+			err := api.Reconnect(ctx)
 			if err == nil {
-				post(a.reconnected)
+				select {
+				case a.calls <- func() {
+					if a.api != api {
+						go api.Close()
+						return
+					}
+					a.reconnected()
+				}:
+				case <-ctx.Done():
+					api.Close()
+				}
 				return
 			}
 			logf("reconnect attempt %d: %v", i+1, err)
@@ -843,6 +863,8 @@ func reconnectDelay(i int) time.Duration {
 func (a *App) reconnected() {
 	ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 	defer cancel()
+	// The server may have given TRex a new client, attached to nothing.
+	a.attachedAll = false
 	err := a.attach(ctx, a.sessionID)
 	a.reconnecting = 0
 	a.needDraw = true
@@ -1013,6 +1035,10 @@ func (a *App) moveTo(c *rexapi.Client, h hosts.Host, sessionID, windowID string)
 		a.renderer.Invalidate()
 		return
 	}
+	if a.stopRetry != nil {
+		a.stopRetry()
+	}
+	a.reconnecting = 0
 	old.Close()
 	a.hostKey = h.ID
 	a.hostLabel = ""
