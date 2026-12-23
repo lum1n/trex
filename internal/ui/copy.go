@@ -168,6 +168,25 @@ func (c *copyMode) wordMove(a *App, forward, end bool) {
 	c.moveTo(a, x, c.cy)
 }
 
+// runeCol is the column where rune i of line starts, counting wide
+// characters as two; at the line's length it is the column after the last.
+func runeCol(line []rune, i int) int {
+	return screen.StringWidth(string(line[:i]))
+}
+
+// runeAtCol is the index of the first rune of line that starts at column
+// col or after it.
+func runeAtCol(line []rune, col int) int {
+	x := 0
+	for i, r := range line {
+		if x >= col {
+			return i
+		}
+		x += screen.RuneWidth(r)
+	}
+	return len(line)
+}
+
 func (c *copyMode) find(a *App, back bool) {
 	if c.search == "" {
 		return
@@ -184,10 +203,10 @@ func (c *copyMode) find(a *App, back bool) {
 			l := []rune(lines[row])
 			end := len(l)
 			if row == y {
-				end = min(x, len(l))
+				end = runeAtCol(l, x)
 			}
 			if i := strings.LastIndex(string(l[:end]), c.search); i >= 0 {
-				c.jump(a, len([]rune(string(l[:end])[:i])), row)
+				c.jump(a, runeCol(l, len([]rune(string(l[:end])[:i]))), row)
 				return
 			}
 		}
@@ -196,10 +215,10 @@ func (c *copyMode) find(a *App, back bool) {
 			l := []rune(lines[row])
 			start := 0
 			if row == y {
-				start = min(x+1, len(l))
+				start = runeAtCol(l, x+1)
 			}
 			if i := strings.Index(string(l[start:]), c.search); i >= 0 {
-				c.jump(a, start+len([]rune(string(l[start:])[:i])), row)
+				c.jump(a, runeCol(l, start+len([]rune(string(l[start:])[:i]))), row)
 				return
 			}
 		}

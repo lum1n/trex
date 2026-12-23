@@ -43,6 +43,10 @@ func (a *App) editScrollback() {
 		a.showErrorText("edit-scrollback: needs a server on this machine")
 		return
 	}
+	if popupAnchor(a.activeWindow(), "") == "" {
+		a.showErrorText("edit-scrollback" + noAnchor)
+		return
+	}
 	sid := a.sessionID
 	editor := os.Getenv("VISUAL")
 	if editor == "" {
@@ -97,7 +101,8 @@ func (a *App) openEditor(editor, file string) {
 			a.call("block.close", map[string]any{"session_id": sid, "block_id": r.BlockID}, nil)
 			return
 		}
-		a.floatOver(r.BlockID, "edit-scrollback")
+		// If it can't be placed, closing it removes the file, as above.
+		a.floatNew(r.BlockID, "edit-scrollback")
 	})
 }
 

@@ -644,10 +644,9 @@ func (a *App) tryJump() {
 		return
 	}
 	// n and N in copy mode go on to the next matches.
-	if r := []rune(rows[row]); col+n <= len(r) {
-		c.search = string(r[col : col+n])
-	}
-	c.jump(a, col, row)
+	r := []rune(rows[row])
+	c.search = string(r[col : col+n])
+	c.jump(a, runeCol(r, col), row)
 	c.startSelection(a, false)
-	c.jump(a, col+n-1, row)
+	c.jump(a, runeCol(r, col+n-1), row)
 }
