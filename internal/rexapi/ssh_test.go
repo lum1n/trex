@@ -123,3 +123,19 @@ func TestSSHOutputSurvivesExit(t *testing.T) {
 		t.Fatalf("after the output: %v, want ssh's error", err)
 	}
 }
+
+// The socket's path crosses two shells on the host and must reach rex as
+// one unchanged argument.
+func TestRemoteCommandQuotesSocket(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "rex"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	for _, socket := range []string{"/run/rex/s.sock", "/run/my rex/s.sock", "/run/al's/s.sock", "/run/$HOME/`id`;x"} {
+		out, err := exec.Command("sh", "-c", SSHTarget{Host: "box", Socket: socket}.remoteCommand()).Output()
+		if want := "-S\n" + socket + "\n__internal\ndial-stdio\n"; err != nil || string(out) != want {
+			t.Errorf("socket %q: rex got %q, %v", socket, out, err)
+		}
+	}
+}
