@@ -28,17 +28,19 @@ trex ls
 trex ls --all        # also every host's sessions, as studio:work
 trex -H studio -t work   # attach to "work" on the host "studio"
 trex -S host:7000    # another server
+trex -S ssh://me@studio  # another server, over ssh
 ```
 
 TRex follows your hosts, the other Rex servers you know by label (`rex
 hosts`). It reads them from your home server (`rex home`; this machine
 unless you chose another) and keeps up as hosts are added or removed. It
 connects to each by trying its endpoints in order: Unix sockets, `host:port`,
-`ssh://[USER@]HOST[:PORT]`, or a name such as a tailnet name, tried as
-`https://NAME`, then port 7297. For an `ssh://` host TRex runs `ssh` with
-your ssh config and keys (no password prompts, since it owns the terminal)
-and talks to the server through `rex __internal dial-stdio` on the host.
-A host with the local server's own `host_id` is left out.
+`ssh://[USER@]HOST[:PORT][/SOCKET]`, or a name such as a tailnet name, tried
+as `https://NAME`, then port 7297. `-S` takes the same forms. For an `ssh://`
+host TRex runs `ssh` with your ssh config and keys (no password prompts, since
+it owns the terminal) and talks to the server through `rex __internal
+dial-stdio` on the host, at its default socket unless the address ends in the
+path of another. A host with the local server's own `host_id` is left out.
 
 Keys are tmux's defaults (`ctrl+b ?` lists them). They are TRex's default
 layer in Rex's keymap, so `rex.bind` and `rex.unbind` in `init.lua` override
@@ -76,6 +78,11 @@ key bound to it, under the same fuzzy filter. ↵ runs the selected action;
 one that needs arguments, such as Select Window, opens the command prompt
 with its command typed for you to finish.
 
+In the switcher and the palette, `^J`/`^K` or `^N`/`^P` move the selection
+like ↓/↑, PgUp/PgDn move it by a page, and Home/End go to the first and last
+row. `^H`/`^L` pick a window in the switcher, like ←/→. These `ctrl` letters
+work even when you have bound a key sequence that starts with one.
+
 The status line shows the session and windows as pills, and badges from
 what Rex knows about each pane: a spinner (with a percentage) while a program
 reports it is working (OSC 7501, or an OSC 9;4 progress bar), ● when it is
@@ -97,7 +104,8 @@ NAME` picks one, and `--layout NAME` or `TREX_LAYOUT` sets the first:
 - `rail`: a sidebar of windows, the active window's panes, and context.
 - `island`: one floating pill in a corner that dodges the cursor.
 
-The hint panel, toasts and `C-b a` work in every layout but `classic`.
+The hint panel and toasts show in every layout but `classic`; `C-b a` works
+in all of them.
 
 Colors come from your terminal's theme. TRex picks no hues for
 decoration: emphasis is bold, pills are reverse video (your foreground and
@@ -116,8 +124,9 @@ panes.
 `:line`), git hashes, IP addresses and `localhost:PORT`s on the focused
 pane's screen with one or two letters, nearest the cursor first. Type a label
 to copy the match (OSC 52, as copy mode does); type it in capitals to open
-it: URLs and ports with `xdg-open` (`open` on macOS), paths in `$EDITOR
-+line` in a new split, in the pane's directory. Esc cancels.
+it: URLs, addresses and ports with `xdg-open` (`open` on macOS), paths in
+`$EDITOR +line` in a new split, in the pane's directory. A hash has nothing to
+open, so it is copied either way. Esc cancels.
 
 `rex actions -C <trex client>` lists TRex's actions, and
 `rex do -C <trex client> pane.split direction=down` runs one. `C-b R` enters
