@@ -97,3 +97,87 @@ func TestEndpointsChangeWhileDialing(t *testing.T) {
 		t.Fatalf("after the old dial ended: %+v", h)
 	}
 }
+
+// waitState waits until the host with this id is in state.
+func waitState(t *testing.T, d *Directory, id string, state State) Host {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h, ok := d.Get(id)
+		if ok && h.State == state {
+			return h
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s: %+v, want state %d", id, h, state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A renamed host keeps its connection; one taken off the list loses it.
+func TestLoadFollowsTheList(t *testing.T) {
+	t.Setenv("REX_HOME", "")
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	ep, _ := fakeRex(t, nil, nil)
+	var mu sync.Mutex
+	list := []rexapi.Host{
+		{ID: "host:1", Label: "studio", Endpoints: []string{ep}},
+		{ID: "host:2", Label: "Attic", Endpoints: []string{ep}},
+	}
+	home, _ := fakeRex(t, nil, func() rexapi.HostList {
+		mu.Lock()
+		defer mu.Unlock()
+		return rexapi.HostList{Hosts: list}
+	})
+	d := New(rexapi.Server{BaseURL: home}, "", nil, nil)
+	defer d.Close()
+	d.load()
+	studio := waitState(t, d, "host:1", Up)
+	attic := waitState(t, d, "host:2", Up)
+	if hs := d.Hosts(); len(hs) != 3 || !hs[0].Local || hs[1].Label != "Attic" || hs[2].Label != "studio" {
+		t.Fatalf("hosts %+v", hs)
+	}
+	if h, ok := d.Find("STUDIO"); !ok || h.ID != "host:1" {
+		t.Fatalf("Find(STUDIO) = %+v, %v", h, ok)
+	}
+	if h, ok := d.Find(""); !ok || !h.Local {
+		t.Fatalf("Find of no label = %+v, %v", h, ok)
+	}
+
+	mu.Lock()
+	list = []rexapi.Host{{ID: "host:1", Label: "desk", Endpoints: []string{ep}}}
+	mu.Unlock()
+	d.load()
+	if h, ok := d.Find("desk"); !ok || h.State != Up || h.Client != studio.Client {
+		t.Fatalf("renamed host: %+v, %v", h, ok)
+	}
+	if _, ok := d.Find("studio"); ok {
+		t.Fatal("the old label still finds the host")
+	}
+	if _, ok := d.Get("host:2"); ok || len(d.Hosts()) != 2 {
+		t.Fatalf("removed host still listed: %+v", d.Hosts())
+	}
+	select {
+	case <-attic.Client.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the removed host's connection is still open")
+	}
+}
+
+func TestChangedSkipsAKnownHash(t *testing.T) {
+	d := New(rexapi.Server{}, "", nil, nil)
+	d.hash = "h1"
+	for _, c := range []struct {
+		hash string
+		want int
+	}{{"h1", 0}, {"h2", 1}, {"", 1}} {
+		d.Changed(c.hash)
+		if got := len(d.refresh); got != c.want {
+			t.Errorf("Changed(%q): %d refreshes queued, want %d", c.hash, got, c.want)
+		}
+		select {
+		case <-d.refresh:
+		default:
+		}
+	}
+}
