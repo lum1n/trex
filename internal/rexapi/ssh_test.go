@@ -123,3 +123,29 @@ func TestSSHOutputSurvivesExit(t *testing.T) {
 		t.Fatalf("after the output: %v, want ssh's error", err)
 	}
 }
+
+func TestPrivateDir(t *testing.T) {
+	d := filepath.Join(t.TempDir(), "ctl")
+	if err := os.Mkdir(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !privateDir(d, os.Getuid()) {
+		t.Error("refused a private directory of ours")
+	}
+	if privateDir(d, os.Getuid()+1) {
+		t.Error("accepted another user's directory")
+	}
+	link := d + "-link"
+	if err := os.Symlink(d, link); err != nil {
+		t.Fatal(err)
+	}
+	if privateDir(link, os.Getuid()) {
+		t.Error("accepted a symlink")
+	}
+	if err := os.Chmod(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if privateDir(d, os.Getuid()) {
+		t.Error("accepted a directory others can read")
+	}
+}

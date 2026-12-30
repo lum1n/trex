@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 
 	"trex/internal/rexapi"
+	"trex/internal/screen"
 )
 
 func TestMatchLine(t *testing.T) {
@@ -173,5 +174,19 @@ func TestSearchAllOrder(t *testing.T) {
 	sa.add(searchTarget{block: "block:0", order: [3]int{0, 0, 0}}, []textHit{{line: 0}})
 	if h := sa.hits[sa.sel]; h.block != "block:b" || h.line != 4 {
 		t.Fatalf("selection moved to %+v", *h)
+	}
+}
+
+// Wide characters before a match take more columns than runes, so the text
+// shown before it can reach back past the start of the line.
+func TestDrawHitAfterWideCharacters(t *testing.T) {
+	line := strings.Repeat("日", 12) + "error"
+	hits, _ := findHits(line, "error", 0)
+	for w := 10; w <= 120; w++ {
+		g := screen.NewGrid(w, 1)
+		(&searchAll{}).drawHit(g, &searchHit{textHit: hits[0]}, 0, 0, w, false)
+		if row := gridRow(g, 0); w >= 60 && !strings.Contains(row, "error") {
+			t.Errorf("width %d: no match in %q", w, row)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,7 @@ type fakeRex struct {
 	down   bool
 	hellos int
 	conns  []*websocket.Conn
+	calls  []string // "method session_id", in the order they arrived
 }
 
 func newFakeRex(t *testing.T) *fakeRex {
@@ -55,9 +57,16 @@ func newFakeRex(t *testing.T) *fakeRex {
 				return
 			}
 			var req struct {
-				ID string `json:"id"`
+				ID      string `json:"id"`
+				Method  string `json:"method"`
+				Payload struct {
+					SessionID string `json:"session_id"`
+				} `json:"payload"`
 			}
 			json.Unmarshal(data, &req)
+			f.mu.Lock()
+			f.calls = append(f.calls, req.Method+" "+req.Payload.SessionID)
+			f.mu.Unlock()
 			c.Write(ctx, websocket.MessageText, []byte(`{"type":"response","id":"`+req.ID+`","seq":1,"payload":{"view":{}}}`))
 		}
 	}))
@@ -141,5 +150,74 @@ func TestReconnectedAttachesAllAgain(t *testing.T) {
 	a.reconnected()
 	if a.attachedAll {
 		t.Error("attachedAll survived a reconnect")
+	}
+}
+
+// A view asked for before a switch must not replace the new session's.
+func TestFetchViewDropsOldSessionsView(t *testing.T) {
+	f := newFakeRex(t)
+	a := New(f.dial(t), Options{})
+	defer a.api.Close()
+	a.sessionID, a.view = "session:old", &rexapi.View{}
+	a.fetchView()
+	want := &rexapi.View{Label: "new"}
+	a.sessionID, a.view = "session:new", want
+	(<-a.calls)()
+	if a.view != want {
+		t.Errorf("the old session's view replaced the new one's: %+v", a.view)
+	}
+	if a.fetching {
+		t.Error("still fetching")
+	}
+}
+
+// Picking another session while the connection is down fails, but TRex
+// stays and keeps reconnecting.
+func TestSwitchWhileReconnectingStays(t *testing.T) {
+	f, next := newFakeRex(t), newFakeRex(t)
+	a := New(f.dial(t), Options{})
+	a.sessionID, a.view = "session:old", &rexapi.View{}
+	f.drop()
+	<-a.api.Done()
+	a.reconnecting = 1
+	stays := func(what string) {
+		t.Helper()
+		select {
+		case <-a.quit:
+			t.Errorf("%s: TRex left: %q", what, a.exitMsg)
+		default:
+		}
+		if a.sessionID != "session:old" || a.reconnecting != 1 {
+			t.Errorf("%s: on %s, reconnecting %d", what, a.sessionID, a.reconnecting)
+		}
+	}
+	a.switchSession("session:new")
+	stays("switchSession")
+	old, c := a.api, next.dial(t)
+	next.drop()
+	<-c.Done()
+	a.moveTo(c, hosts.Host{ID: "host:next", Label: "next"}, "session:new", "")
+	stays("moveTo")
+	if a.api != old {
+		t.Error("moveTo kept the connection that failed")
+	}
+}
+
+// Closing the switcher detaches from the sessions it previewed before
+// anything else is sent, since TRex may attach to one of them next.
+func TestSwitcherCloseDetachesFirst(t *testing.T) {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	f := newFakeRex(t)
+	a := New(f.dial(t), Options{})
+	defer a.api.Close()
+	a.sessionID, a.view = "session:old", &rexapi.View{}
+	sw := &switcher{attached: map[string]*rexapi.Client{a.hostKey + "\x00session:new": a.api}}
+	a.overlay = sw
+	sw.close(a)
+	a.switchSession("session:new")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.calls) == 0 || f.calls[0] != "session.detach session:new" {
+		t.Errorf("calls %q, want the preview's detach first", f.calls)
 	}
 }

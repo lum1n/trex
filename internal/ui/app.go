@@ -642,9 +642,12 @@ func (a *App) fetchView() {
 		return
 	}
 	a.fetching = true
+	api, sid := a.api, a.sessionID
 	a.call("session.view", a.sess(), func(raw json.RawMessage, err error) {
 		a.fetching = false
-		if err == nil {
+		if a.api != api || a.sessionID != sid {
+			// TRex switched sessions meanwhile: this is the old one's view.
+		} else if err == nil {
 			var v rexapi.View
 			if json.Unmarshal(raw, &v) == nil {
 				a.applyView(&v)
@@ -922,7 +925,19 @@ func (a *App) switchSession(id string) {
 	a.api.Call(ctx, "session.detach", map[string]any{"session_id": old}, nil)
 	if err := a.attach(ctx, id); err != nil {
 		a.showError("attach", err)
-		if err := a.attach(ctx, old); err != nil {
+		a.attachBack(ctx, old)
+		return
+	}
+	a.syncPanes()
+	a.renderer.Invalidate()
+	a.needDraw = true
+}
+
+// attachBack returns to the session TRex was on after a switch failed. If
+// the connection is down, reconnecting attaches to it again instead.
+func (a *App) attachBack(ctx context.Context, old string) {
+	if err := a.attach(ctx, old); err != nil {
+		if !a.connLost() {
 			a.leave("[detached]")
 		}
 		return
@@ -1027,12 +1042,7 @@ func (a *App) moveTo(c *rexapi.Client, h hosts.Host, sessionID, windowID string)
 		c.Close()
 		a.api, a.hostID = old, oldHostID
 		a.showError("attach", err)
-		if err := a.attach(ctx, oldSession); err != nil {
-			a.leave("[detached]")
-			return
-		}
-		a.syncPanes()
-		a.renderer.Invalidate()
+		a.attachBack(ctx, oldSession)
 		return
 	}
 	if a.stopRetry != nil {
