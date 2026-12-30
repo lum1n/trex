@@ -585,7 +585,14 @@ func (sw *switcher) close(a *App) {
 		if host == a.hostKey && id == a.sessionID {
 			continue
 		}
-		go api.Call(bg(), "session.detach", map[string]any{"session_id": id}, nil)
+		p := map[string]any{"session_id": id}
+		if api == a.api {
+			// Send it now: TRex may attach to this very session next, and
+			// a detach that arrived after that would undo it.
+			api.Send("session.detach", p)
+			continue
+		}
+		go api.Call(bg(), "session.detach", p, nil)
 	}
 	sw.attached = map[string]*rexapi.Client{}
 	if a.overlay == sw {

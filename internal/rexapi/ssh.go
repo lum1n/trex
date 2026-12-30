@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -110,12 +111,23 @@ func sshControlDir() string {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return
 		}
-		if fi, err := os.Lstat(d); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
-			return
+		if privateDir(d, os.Getuid()) {
+			controlDir = d
 		}
-		controlDir = d
 	})
 	return controlDir
+}
+
+// privateDir reports whether d is a directory that uid owns and only uid can
+// use. Anyone can make a directory in /tmp first; its owner could open it up
+// later and put a socket of their own where ssh looks for its master.
+func privateDir(d string, uid int) bool {
+	fi, err := os.Lstat(d)
+	if err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
+		return false
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	return ok && int(st.Uid) == uid
 }
 
 // dialSSH starts ssh and returns its standard input and output as a connection.

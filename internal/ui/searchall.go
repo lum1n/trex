@@ -566,11 +566,10 @@ func (sa *searchAll) drawHit(g *screen.Grid, h *searchHit, x0, y, maxX int, sele
 	avail := maxX - x
 	start := 0
 	if screen.StringWidth(string(line[:h.col])) > avail/3 {
-		start = h.col - avail/4
+		start = max(0, h.col-avail/4)
 		for start < h.col && screen.StringWidth(string(line[start:h.col])) > avail/3 {
 			start++
 		}
-		start = max(0, start)
 		x = g.Text(x, y, maxX, "…", styleHint)
 	}
 	end := min(len(line), h.col+h.n)
